@@ -34,7 +34,8 @@ svg{display:block;width:100%;max-width:400px;margin:auto}
 .bad{color:var(--bad)}#st{font-weight:600}[hidden]{display:none!important}
 </style></head><body>
 <header><a href="index.html"><img src="logo.jpg" alt="Cal Softball"></a><b>Analytics Lab</b>
-<nav class="hnav"><a href="index.html">Home</a><a href="chart.html">Chart a game</a><a href="bullpen.html">Bullpen</a><a href="stats.html">Data</a><a href="rapsodo.html">Rapsodo</a><a class="on" href="lab.html">Lab</a></nav><button id="rf">Reload data</button></header>
+<nav class="hnav"></nav><button id="rf">Reload data</button></header>
+<script src="nav.js"></script>
 <main>
 <div id="gate" class="card" hidden><h3>Team passcode</h3><p>Enter the team passcode to load the shared database.</p><div class="row"><label>Passcode<input id="pw" type="password" autocomplete="off"></label><button class="go" id="pwb">Connect</button></div><p id="gmsg" class="bad"></p></div>
 <div id="app" hidden>
@@ -71,8 +72,9 @@ function normG(g){const h=g.header,m=g.meta,ix={};h.forEach((k,i)=>ix[k]=i);cons
 return g.rows.map(r=>{let b=String(v(r,'Bases')??'');if(/^\d{1,3}$/.test(b))b=b.padStart(3,'0');else b='';
 return{game:m.id,date:fmtDate(m.date||v(r,'Date')),gt:m.type||'game',home:m.home,away:m.away,inn:n(r,'Inning'),half:v(r,'Half'),pa:+v(r,'PA'),n:+v(r,'Pitch#'),bat:v(r,'Batter'),bt:v(r,'Batting Team'),side:/^(L|S|Slapper)$/.test(v(r,'Bats'))?'L':'R',pit:v(r,'Pitcher'),pt:v(r,'Pitcher Team'),arm:v(r,'Throws'),ty:v(r,'Pitch Type'),v:n(r,'Velo'),x:n(r,'Zone X'),y:n(r,'Zone Y'),cnt:String(v(r,'Count')),res:v(r,'Pitch Result'),par:v(r,'PA Result')||'',outs:n(r,'Outs'),bases:b,hs:n(r,'Home Score'),as:n(r,'Away Score')}}).filter(p=>p.pit&&p.bat)}
 function rowsOfR(s){return s.rows.map(r=>{const o={};s.header.forEach((k,i)=>o[k]=r[i]);if(!o.Conf){o.VBs=o.HBs=o.Gyro=null}if(o.RelHt===0&&o.RelSide===0){o.RelHt=o.RelSide=o.RAng=o.HAng=null}o.player=s.meta.player;o.rkey=s.meta.playerId||slug(s.meta.player);return o})}
-async function loadAll(){setSt('Loading games…');const l=await call('games','');GAMES=l.games||[];GM=Object.fromEntries(GAMES.map(g=>[g.id,g]));PIT=[];
-for(let off=0;off<GAMES.length;off+=20){const j=await call('games','?all=1&offset='+off+'&limit=20');(j.games||[]).forEach(g=>PIT.push(...normG(g)))}
+const FALL_END='2027-01-01',fallOK=g=>fmtDate(g.date)<FALL_END; /* the Fall 2026 side only shows games dated before 2027 */
+async function loadAll(){setSt('Loading games…');const l=await call('games',''),ALLG=l.games||[];GAMES=ALLG.filter(fallOK);GM=Object.fromEntries(GAMES.map(g=>[g.id,g]));const OK=new Set(GAMES.map(g=>g.id));PIT=[];
+for(let off=0;off<ALLG.length;off+=20){const j=await call('games','?all=1&offset='+off+'&limit=20');(j.games||[]).filter(g=>OK.has(g.meta.id)).forEach(g=>PIT.push(...normG(g)))}
 RAP=[];RAPERR='';LINKS={};TMAP={};setSt('Loading Rapsodo…');
 try{const r=await call('rapsodo','');const ids=(r.sessions||[]).map(x=>x.id);for(let i=0;i<ids.length;i+=10){const j=await call('rapsodo','?ids='+ids.slice(i,i+10).join(','));(j.sessions||[]).forEach(s=>RAP.push(...rowsOfR(s)))}
 try{LINKS=(await call('rapsodo','?links=1')).links||{}}catch(e){}try{TMAP=((await call('rapsodo','?aliases=1')).aliases||{}).types||{}}catch(e){}}catch(e){RAPERR=e.message}

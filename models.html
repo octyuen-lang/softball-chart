@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cal Softball · Models</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="icon" href="logo.jpg"><link rel="stylesheet" href="app.css">
+</head><body>
+<header><img src="logo.jpg" alt=""><b>Cal Softball</b><nav class="hnav"></nav></header>
+<script src="nav.js"></script>
+<main>
+<div class="builder"><div class="side card" id="side"></div><div id="out"></div></div>
+</main>
+<script src="core.js"></script><script src="parse.js"></script><script src="stats.js"></script><script src="viz.js"></script><script src="report.js"></script><script src="ui.js"></script><script src="demo.js"></script>
+<script>
+var D, S = SE.S, V = SE.V, f = SE.fmt, esc = SE.esc, $ = SE.$, M = null, SAVED = [], scopeTeams = [];
+var PRESETS = {
+  xslg: { name: 'xSLG', target: 'tb', input: 'ev_la' }, xba: { name: 'xBA', target: 'hit', input: 'ev_la' },
+  xwhiff: { name: 'xWhiff', target: 'whiff', input: 'loc' }, xswing: { name: 'xSwing', target: 'swing', input: 'loc' }
+};
+SE.boot(function () { return SE.load().then(function (d) { D = d; return SE.store.list('model'); }).then(function (m) { SAVED = m; scopeTeams = SE.R.teams(D.pitches); panel(); }); });
+function panel() {
+  $('#side').innerHTML = '<h3>Build a model</h3><p class="sub">A model learns from your pitches how likely something is given a few inputs, then scores every pitch or batted ball. Saved models show up in scouting reports.</p>' +
+    '<label>Start from<select id="pre">' + SE.opts(Object.keys(PRESETS).map(function (k) { return [k, PRESETS[k].name]; })) + '</select></label>' +
+    '<label style="margin-top:6px">Name<input id="nm" value="xSLG"></label>' +
+    '<label style="margin-top:6px">What it predicts<select id="tg">' + SE.opts(Object.keys(S.TARGETS).map(function (k) { return [k, S.TARGETS[k].label]; }), 'tb') + '</select></label>' +
+    '<label style="margin-top:6px">Inputs<select id="inp">' + SE.opts(Object.keys(S.INPUTS).map(function (k) { return [k, S.INPUTS[k].label]; }), 'ev_la') + '</select></label>' +
+    '<label style="margin-top:6px">Train on<select id="sc">' + SE.opts([['all', 'All TrackMan data'], ['ours', 'Our hitters only']].concat(scopeTeams.map(function (t) { return ['t:' + t, 'Hitters of ' + t]; })), 'all') + '</select></label>' +
+    '<label style="margin-top:6px">Smoothness <span class="mut" id="bwv">1.0×</span><input type="range" id="bw" min="0.5" max="2" step="0.1" value="1" style="min-height:0"></label><div class="sub">Lower follows the data closely; higher smooths more. Use higher when you have few pitches.</div>' +
+    '<div class="row" style="margin-top:10px"><button class="go" id="train">Train model</button><button id="save" disabled>Save model</button></div><div id="msg" class="sub" style="margin-top:6px"></div>' +
+    '<h3 style="margin-top:16px">Saved models</h3><div id="saved">' + (SAVED.length ? SAVED.map(function (m) { return '<div class="row" style="justify-content:space-between;margin:3px 0"><a href="#" data-id="' + esc(m.id) + '">' + esc(m.name) + '</a><span class="mut">' + (S.TARGETS[m.target] ? m.target : '') + ' · n ' + m.n + '</span><button class="sm danger" data-del="' + esc(m.id) + '">×</button></div>'; }).join('') : '<span class="mut">None yet.</span>') + '</div>';
+  $('#pre').onchange = function () { var p = PRESETS[this.value]; $('#nm').value = p.name; $('#tg').value = p.target; $('#inp').value = p.input; };
+  $('#tg').onchange = function () { $('#inp').value = (this.value === 'whiff' || this.value === 'swing') ? 'loc' : 'ev_la'; };
+  $('#bw').oninput = function () { $('#bwv').textContent = (+this.value).toFixed(1) + '×'; };
+  $('#train').onclick = train; $('#save').onclick = save;
+  SE.$$('#saved a').forEach(function (a) { a.onclick = function (e) { e.preventDefault(); SE.store.get('model', a.dataset.id).then(function (r) { M = Object.assign({ name: r.meta.name }, r.data); show(M); $('#save').disabled = true; }); }; });
+  SE.$$('#saved [data-del]').forEach(function (b) { b.onclick = function () { if (confirm('Delete this model?')) SE.store.del('model', b.dataset.del).then(function () { SAVED = SAVED.filter(function (m) { return m.id !== b.dataset.del; }); panel(); }); }; });
+}
+function pool() { var v = $('#sc').value, ps = D.pitches; if (v === 'ours') return ps.filter(function (p) { return p.ours_b; }); if (v.indexOf('t:') === 0) { var t = v.slice(2).toLowerCase(); return ps.filter(function (p) { return String(p.bt).toLowerCase() === t; }); } return ps; }
+function train() {
+  var tg = $('#tg').value, inp = $('#inp').value, k = +$('#bw').value, base = S.INPUTS[inp].bw.map(function (b) { return b * k; });
+  try { M = S.trainModel({ input: inp, target: tg, bw: base }, pool()); M.name = $('#nm').value || PRESETS.xslg.name; $('#msg').textContent = ''; $('#save').disabled = false; show(M, true); }
+  catch (e) { $('#msg').innerHTML = '<span class="warn">' + esc(e.message) + '</span>'; }
+}
+function save() {
+  if (!M) return; var id = 'm_' + $('#nm').value.toLowerCase().replace(/[^a-z0-9]+/g, '_').slice(0, 30) + '_' + M.trained.replace(/-/g, '');
+  SE.store.put('model', { id: id, name: $('#nm').value, target: M.target, input: M.input, n: M.n, trained: M.trained }, M).then(function (r) { SAVED = SAVED.filter(function (x) { return x.id !== id; }); SAVED.push(r.meta); panel(); $('#save').disabled = true; SE.toast('Model saved. It will appear in scouting reports.'); }).catch(function (e) { if (e.message === 'NEED_PASS') throw e; SE.toast(e.message); });
+}
+function show(m, fresh) {
+  var tg = S.TARGETS[m.target], pct = m.target !== 'tb', fm = pct ? function (v) { return (v * 100).toFixed(0) + '%'; } : function (v) { return v.toFixed(2); };
+  var surf = S.surface(m), flat = [].concat.apply([], surf), hi = Math.max.apply(null, flat), lo = Math.min.apply(null, flat);
+  var h = '<div class="card"><h3>' + esc(m.name) + ': ' + esc(tg.label) + '</h3><div class="tiles"><div class="tile"><span>Rows used</span><b>' + m.n + '</b></div><div class="tile"><span>Average outcome</span><b>' + fm(m.prior) + '</b></div><div class="tile"><span>Fit (R²)</span><b>' + (m.r2 == null ? '–' : m.r2.toFixed(2)) + '</b><br><i>on training data</i></div><div class="tile"><span>Trained</span><b style="font-size:16px">' + esc(m.trained) + '</b></div></div>' +
+    '<div class="grid2"><div>' + V.surface(m, 'Expected ' + (pct ? 'rate' : 'bases'), lo, hi, fm) + '</div><div>' + V.calib(m.cal, fm) + '</div></div>' +
+    (m.n < 300 ? '<p class="warn">Under 300 rows: expect a rough surface. Raise smoothness or wait for more data.</p>' : '') + '<p class="sub">Left: model output across the inputs (blue low, red high). Right: do predicted values line up with what actually happened? Dots near the dashed line mean good calibration. R² here is measured on the same data used to train, so treat it as optimistic.</p></div>';
+  if (m.input === 'ev_la' || m.input === 'ev_la_dir') h += '<div class="card"><h3>Leaderboard</h3><div id="lb"></div></div>'; else h += '<div class="card"><h3>Leaderboard</h3><div id="lb"></div></div>';
+  $('#out').innerHTML = h; leaderboard(m);
+}
+function leaderboard(m) {
+  var tg = S.TARGETS[m.target], inp = S.INPUTS[m.input], g = S.group(pool(), function (p) { return p.bk; }), rows = [];
+  g.keys.forEach(function (k) {
+    var a = g.map[k], ys = 0, ps = 0, n = 0; a.forEach(function (p) { var y = tg.y(p); if (y == null) return; var x = inp.f.map(function (fn) { return fn(p); }), e = S.predict(m, x); if (e == null) return; ys += y; ps += e; n++; });
+    if (n >= (m.target === 'swing' ? 40 : m.target === 'whiff' ? 25 : 8)) rows.push({ name: SE.cleanName(a[0].bat), n: n, act: ys / n, exp: ps / n, diff: (ys - ps) / n });
+  });
+  var pct = m.target !== 'tb', fm = pct ? function (v) { return f.p(v, 1); } : function (v) { return f.n(v, 2); }, sg = function (v) { return (v >= 0 ? '+' : '') + (pct ? (v * 100).toFixed(1) + ' pts' : v.toFixed(2)); };
+  SE.table($('#lb'), [{ k: 'name', label: 'Hitter', left: true }, { k: 'n', label: 'Rows' }, { k: 'act', label: 'Actual', fmt: fm }, { k: 'exp', label: 'Expected', fmt: fm }, { k: 'diff', label: 'Actual − expected', fmt: sg, tint: SE.tintFn(rows, 'diff') }], rows, { sort: 'exp', empty: 'Not enough rows per hitter yet.' });
+}
+</script></body></html>

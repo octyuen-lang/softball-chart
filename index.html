@@ -1,119 +1,75 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Cal Softball Data Hub</title>
+<title>Cal Softball · Season dashboard</title>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="icon" href="logo.jpg">
-<style>
-:root{--bg:#F3F5F8;--p:#fff;--ink:#003262;--tx:#1B2533;--mut:#5B6778;--ln:#DDE2E9;--acc:#FDB515;--bad:#C42B2B;--good:#1F7A3A}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.45 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums}
-header{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 16px;background:#003262;color:#fff;border-bottom:3px solid var(--acc)}
-header img{height:46px;width:46px;border-radius:8px;display:block}header b{font-size:18px;flex:1}
-.hnav{display:flex;flex-wrap:wrap;gap:2px}.hnav a{color:#fff;font-weight:600;text-decoration:none;padding:8px 10px;border-radius:6px;font-size:14px}.hnav a:hover{background:rgba(255,255,255,.14)}.hnav a.on{box-shadow:inset 0 -3px 0 #FDB515}
-header button{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.5);font-weight:600;padding:8px 12px;border-radius:6px;cursor:pointer;font:inherit}
-button,select,input{font:inherit;color:inherit;min-height:40px;border:1px solid var(--ln);border-radius:8px;background:var(--p);padding:0 12px}
-button{cursor:pointer;font-weight:600}button.go{background:var(--acc);color:#003262;border-color:var(--acc)}button.on{background:var(--ink);color:#fff;border-color:var(--ink);box-shadow:inset 0 -3px 0 var(--acc)}
-main{max-width:1300px;margin:auto;padding:14px}
-.card{background:var(--p);border:1px solid var(--ln);border-radius:10px;padding:14px;margin-bottom:12px;box-shadow:0 1px 2px rgba(16,24,40,.06)}
-.card h3{margin:0 0 8px;font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:var(--ink)}.card h3:before{content:"";display:inline-block;width:4px;height:12px;background:var(--acc);border-radius:2px;margin-right:8px}
-.row{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}label{font-size:12px;font-weight:600;color:var(--mut);display:flex;flex-direction:column;gap:3px}
-.seg{display:flex}.seg button{border-radius:0;margin-left:-1px}.seg button:first-child{border-radius:8px 0 0 8px;margin:0}.seg button:last-child{border-radius:0 8px 8px 0}
-.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin-bottom:12px}
-.tile{display:block;text-decoration:none;color:inherit;background:var(--p);border:1px solid var(--ln);border-left:5px solid var(--acc);border-radius:10px;padding:14px;box-shadow:0 1px 2px rgba(16,24,40,.06)}
-.tile:hover{border-color:var(--ink);border-left-color:var(--acc);box-shadow:0 3px 10px rgba(0,50,98,.15)}
-.tile b{display:block;font-size:16px;color:var(--ink)}.tile span{color:var(--mut);font-size:13px}.tile.live{background:#FFF9E6;border-left-color:var(--ink)}
-.kp{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}.kp div{border:1px solid var(--ln);border-radius:8px;padding:8px 10px}.kp b{display:block;font-size:22px;color:var(--ink);line-height:1.15}.kp small{font-size:11px;text-transform:uppercase;letter-spacing:.05em;font-weight:600;color:var(--mut)}
-.kgrp{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);margin:10px 0 6px}.kgrp:first-child{margin-top:0}
-.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:12px}
-table{border-collapse:collapse;width:100%;font-size:13px}th,td{border-bottom:1px solid var(--ln);padding:6px 8px;text-align:right;white-space:nowrap}th:first-child,td:first-child{text-align:left}
-th{background:#003262;color:#fff;font-size:11px;text-transform:uppercase;letter-spacing:.04em}tbody tr:hover td{background:#FFF9E6}
-.wrap{overflow-x:auto}a{color:var(--ink);font-weight:600}.mut,small{color:var(--mut)}
-.pill{display:inline-block;font-size:10px;font-weight:700;letter-spacing:.06em;border-radius:4px;padding:1px 6px}.W{background:#DDF3E4;color:var(--good)}.L{background:#FBE0E0;color:var(--bad)}.T{background:#E9ECF1;color:var(--mut)}.sc{background:#FDB515;color:#003262}
-.ld{list-style:none;margin:0 0 10px;padding:0}.ld li{display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px solid var(--ln)}.ld li:last-child{border:0}.ld b{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--mut);display:block;margin:4px 0}
-.bad{color:var(--bad)}#st{font-weight:600}[hidden]{display:none!important}
-</style></head><body>
-<header><a href="index.html"><img src="logo.jpg" alt="Cal Softball"></a><b>Cal Softball Data Hub</b>
-<nav class="hnav"><a class="on" href="index.html">Home</a><a href="chart.html">Chart a game</a><a href="bullpen.html">Bullpen</a><a href="stats.html">Data</a><a href="rapsodo.html">Rapsodo</a><a href="lab.html">Lab</a></nav><button id="rf">Refresh</button></header>
+<link rel="icon" href="logo.jpg"><link rel="stylesheet" href="app.css">
+</head><body>
+<header><img src="logo.jpg" alt=""><b>Cal Softball</b><nav class="hnav"></nav></header>
+<script src="nav.js"></script>
 <main>
+<div class="bar" id="filters"></div>
 <div class="tiles" id="tiles"></div>
-<div id="gate" class="card" hidden><h3>Team passcode</h3><p>Enter the team passcode to load the shared database.</p><div class="row"><label>Passcode<input id="pw" type="password" autocomplete="off"></label><button class="go" id="pwb">Connect</button></div><p id="gmsg" class="bad"></p></div>
-<div id="app" hidden>
-<div class="card"><div class="row"><div><small>Show</small><div class="seg" id="typseg"><button data-v="game">Games</button><button data-v="scrimmage">Scrimmages</button><button data-v="all">All</button></div></div>
-<label>Since<input type="date" id="df"></label><span id="st" class="mut"></span></div></div>
-<div id="empty" class="card" hidden><h3>No games yet</h3><p>The database is empty. <a href="stats.html?tab=d">Upload past data</a> from your Google Sheet, or <a href="chart.html">chart a game</a> and it will appear here automatically.</p></div>
-<div id="body">
-<div class="card"><h3>Season snapshot</h3><div id="kpi"></div></div>
-<div class="card"><h3>Cal pitchers</h3><div class="wrap" id="lp"></div><small>All pitchers with at least one charted pitch. R and ER come from the runs entered for each game (Data tab, Runs). FPS % = first-pitch strikes, Ahead % = pitches thrown ahead in the count.</small></div>
-<div class="card"><h3>Cal batting leaders</h3><div id="lb" class="cols"></div><small id="lbn"></small></div>
-<div class="card"><h3>Recent games</h3><div class="wrap" id="rg"></div></div>
-<div class="card"><h3>Opponents</h3><div class="wrap" id="op"></div></div>
-</div></div>
+<div class="tabs" id="tabs"></div>
+<div id="view"></div>
 </main>
+<script src="core.js"></script><script src="parse.js"></script><script src="stats.js"></script><script src="viz.js"></script><script src="ui.js"></script><script src="demo.js"></script>
 <script>
-const $=s=>document.querySelector(s),E=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const ls={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
-let cfg={};try{cfg=JSON.parse(ls.get('sbcfg')||'{}')}catch(e){}
-let PASS=cfg.dbpass||'',GAMES=[],ROWS=[],typ='game',since='';
-const cal=t=>/\b(cal|california|berkeley)\b/i.test(t||'');
-const SWG=['Swinging Strike','Foul','In Play'],STRK=['Called Strike','Swinging Strike','Foul','In Play'];
-const ratio=(a,b)=>b?a/b:null,fp=v=>v==null?'—':Math.round(v*100)+'%',f3=v=>v==null?'—':v.toFixed(3).replace(/^0(?=\.)/,'');
-const fmtDate=v=>{v=String(v||'');const m=/^(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(v);if(m)return m[3]+'-'+m[1].padStart(2,'0')+'-'+m[2].padStart(2,'0');if(/^\d{4}-\d\d-\d\dT.*Z$/.test(v)){const d=new Date(v);if(!isNaN(d))return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}return v.slice(0,10)};
-async function api(q){let r;try{r=await fetch('/api/games'+(q||''),{headers:{'x-passcode':PASS}})}catch(e){throw new Error('Could not reach the server. Open this page from your Vercel site.')}
-const t=await r.text();let j=null;try{j=JSON.parse(t)}catch(e){}
-if(!j)throw Object.assign(new Error(r.status==404?'The database is not set up on this site yet: the /api/games function was not found. Upload the api folder and redeploy.':'Unexpected response (HTTP '+r.status+').'),{status:r.status});
-if(!r.ok)throw Object.assign(new Error(j.error||'HTTP '+r.status),{status:r.status});return j}
-function norm(g){const h=g.header,m=g.meta,ix={};h.forEach((k,i)=>ix[k]=i);const v=(r,k)=>ix[k]==null?'':r[ix[k]];
-return g.rows.map(r=>({game:m.id,pa:+v(r,'PA'),n:+v(r,'Pitch#'),bat:v(r,'Batter'),bt:v(r,'Batting Team'),pit:v(r,'Pitcher'),pt:v(r,'Pitcher Team'),res:v(r,'Pitch Result'),cnt:String(v(r,'Count')||'0-0'),ht:v(r,'Hit Type')||'',bs:String(v(r,'Bases')||''),ou:(v(r,'Outs')===''?null:+v(r,'Outs')),par:v(r,'PA Result')||'',rd:String(v(r,'Run Detail')||'').split(';').filter(Boolean).map(x=>{const a=x.split('|');return{e:a[0],pn:a[1]||'',rbi:a[2]&&a[2]!='-'?a[2]:''}})})).filter(p=>p.pit&&p.bat)}
-const setSt=(t,bad)=>{$('#st').textContent=t;$('#st').className=bad?'bad':'mut'};
-async function loadAll(){setSt('Loading…');const l=await api('');GAMES=l.games||[];ROWS=[];
-for(let off=0;off<GAMES.length;off+=20){const j=await api('?all=1&offset='+off+'&limit=20');(j.games||[]).forEach(g=>ROWS.push(...norm(g)))}setSt('')}
-
-/* plate discipline basics: swing %, whiff %, quality at-bats, how often the hitter reaches a hitter's count */
-const HB={Single:1,Double:1,Triple:1,'Home Run':1},DEC=['Ball','Called Strike','Swinging Strike','Foul','In Play'];
-const hBk=c=>{const[b,s]=String(c||'0-0').split('-').map(Number);return c=='0-0'?'first':s>b?'behind':(b>s&&s<2)?'ahead':'even'},pBk=c=>{const k=hBk(c);return k=='ahead'?'behind':k=='behind'?'ahead':k};
-function paGroups(L){const m=new Map();L.forEach(p=>{const k=p.game+'|'+p.pa;(m.get(k)||m.set(k,[]).get(k)).push(p)});return[...m.values()].map(a=>{a.sort((x,y)=>x.n-y.n);return{ps:a,last:a[a.length-1],par:(a.find(p=>p.par)||{}).par||''}}).filter(g=>g.par)}
-function isQab(g){const l=g.last,par=g.par;return(l.res=='In Play'&&l.ht=='Line Drive')||(HB[par]&&(l.ht=='Line Drive'||par=='Double'||par=='Triple'||par=='Home Run'))||par=='BB'||par=='HBP'||(g.ps.length>=8&&!(par=='K'&&l.res=='Called Strike'))||(l.ht=='Bunt'&&((/^(Out|Fielder's Choice)$/.test(par)&&/1/.test(l.bs)&&l.ou!=null&&l.ou<2)||par=='Single'))||(par!='Error'&&g.ps.some(p=>p.rd.some(r=>r.rbi&&r.rbi==l.bat)))}
-function disc(L){const G=paGroups(L),PA=G.length,dec=L.filter(p=>DEC.includes(p.res)).length,fp1=L.filter(p=>p.n==1),ah=L.filter(p=>pBk(p.cnt)=='ahead').length;
-return{qabP:ratio(G.filter(isQab).length,PA),reach:ratio(G.filter(g=>g.ps.some(p=>hBk(p.cnt)=='ahead')).length,PA),swp:ratio(L.filter(p=>SWG.includes(p.res)).length,dec),kp:ratio(G.filter(g=>g.par=='K').length,PA),bp:ratio(G.filter(g=>g.par=='BB').length,PA),fps:ratio(fp1.filter(p=>STRK.includes(p.res)).length,fp1.length),ahead:ratio(ah,L.length)}}
-function core(L){const pa=L.filter(p=>p.par),c=k=>pa.filter(p=>p.par==k).length,h1=c('Single'),h2=c('Double'),h3=c('Triple'),hr=c('Home Run'),bb=c('BB'),hb=c('HBP'),k=c('K'),PA=pa.length,AB=PA-bb-hb,H=h1+h2+h3+hr,TB=h1+2*h2+3*h3+4*hr;
-return{PA,AB,H,hr,bb,k,ba:ratio(H,AB),obp:ratio(H+bb+hb,PA),slg:ratio(TB,AB)}}
-function agg(L){const c=core(L),d=disc(L),sw=L.filter(p=>SWG.includes(p.res)).length,wh=L.filter(p=>p.res=='Swinging Strike').length;return{...c,n:L.length,sp:ratio(L.filter(p=>STRK.includes(p.res)).length,L.length),whp:ratio(wh,sw),...d}}
-const inScope=g=>(typ=='all'||(g.type||'game')==typ)&&(!since||fmtDate(g.date)>=since);
-const by=(L,k)=>{const m={};L.forEach(p=>(m[p[k]]=m[p[k]]||[]).push(p));return m};
-const leaders=(title,items,fmt,link)=>`<div><ul class="ld"><b>${title}</b>${items.length?items.map((x,i)=>`<li><span>${i+1}. <a href="${link(x.name)}">${E(x.name)}</a></span><span>${fmt(x)}</span></li>`).join(''):'<li class="mut">Not enough data</li>'}</ul></div>`;
-function result(g){if((g.type||'game')=='scrimmage')return'<span class="pill sc">SCRIM</span>';const ch=cal(g.home),ca=cal(g.away),hs=+g.homeScore,as=+g.awayScore;if(ch==ca||g.homeScore===''||g.homeScore==null||g.awayScore===''||g.awayScore==null||isNaN(hs)||isNaN(as))return'';const f=ch?hs:as,a=ch?as:hs;return f>a?'<span class="pill W">W</span>':f<a?'<span class="pill L">L</span>':'<span class="pill T">T</span>'}
-function render(){const gs=GAMES.filter(inScope),ids=new Set(gs.map(g=>g.id)),R=ROWS.filter(p=>ids.has(p.game));
-document.querySelectorAll('#typseg button').forEach(b=>b.classList.toggle('on',b.dataset.v==typ));
-$('#empty').hidden=GAMES.length>0;$('#body').hidden=!gs.length;if(!gs.length){setSt(GAMES.length?'No games match this filter.':'');return}setSt('');
-let w=0,l=0,t=0,rf=0,ra=0;gs.forEach(g=>{const r=result(g);if(!/pill [WLT]"/.test(r))return;const ch=cal(g.home),f=ch?+g.homeScore:+g.awayScore,a=ch?+g.awayScore:+g.homeScore;rf+=f;ra+=a;r.includes('W"')?w++:r.includes('L"')?l++:t++});
-const B=agg(R.filter(p=>cal(p.bt))),P=agg(R.filter(p=>cal(p.pt)));
-const k=(v,lb)=>`<div><b>${v}</b><small>${lb}</small></div>`;
-$('#kpi').innerHTML=`<div class="kgrp">Team</div><div class="kp">${k(gs.length,'Games')}${k(w+'-'+l+(t?'-'+t:''),'Record')}${k(rf+' / '+ra,'Runs for / against')}${k(R.length.toLocaleString(),'Pitches charted')}</div>
-<div class="kgrp">Cal batting</div><div class="kp">${k(f3(B.ba),'BA')}${k(f3(B.obp),'OBP')}${k(f3(B.slg),'SLG')}${k(B.hr,'HR')}${k(B.bb,'BB')}${k(B.k,'K')}</div>
-<div class="kgrp">Cal plate discipline</div><div class="kp">${k(fp(B.swp),'Swing %')}${k(fp(B.whp),'Whiff %')}${k(fp(B.kp),'K %')}${k(fp(B.bp),'BB %')}${k(fp(B.qabP),'Quality AB %')}${k(fp(B.reach),'Reach hitter-ahead count')}</div>
-<div class="kgrp">Cal pitching</div><div class="kp">${k(f3(P.ba),'BAA')}${k(fp(P.sp),'Strike %')}${k(fp(P.whp),'Whiff %')}${k(P.k,'K')}${k(P.bb,'BB')}${k(P.H,'H allowed')}</div>`;
-const MINPA=2*gs.length,pm=by(R.filter(p=>cal(p.pt)),'pit'),bm=by(R.filter(p=>cal(p.bt)),'bat');
-const chg={};R.forEach(p=>p.rd.forEach(r=>{if(cal(p.pt)){const c=chg[r.pn]=chg[r.pn]||{R:0,ER:0};c.R++;if(r.e=='E')c.ER++}}));
-const PL=Object.entries(pm).map(([name,L])=>({name,g:new Set(L.map(p=>p.game)).size,...agg(L),R:(chg[name]||{R:0}).R,ER:(chg[name]||{ER:0}).ER})).sort((a,b)=>b.n-a.n),BL=Object.entries(bm).map(([name,L])=>({name,...agg(L)})).filter(x=>x.PA>=MINPA);
-const top=(A,key,asc,n=5)=>A.filter(x=>x[key]!=null).sort((a,b)=>asc?a[key]-b[key]:b[key]-a[key]).slice(0,n);
-const bl=n=>'stats.html?tab=b&player='+encodeURIComponent(n);
-$('#lp').innerHTML=PL.length?`<table><thead><tr><th>Pitcher</th><th>G</th><th>Pitches</th><th>BF</th><th>H</th><th>BB</th><th>K</th><th>R</th><th>ER</th><th>BAA</th><th>Strike %</th><th>Whiff %</th><th>FPS %</th><th>Ahead %</th></tr></thead><tbody>${PL.map(x=>`<tr><td><a href="stats.html?tab=p&player=${encodeURIComponent(x.name)}">${E(x.name)}</a></td><td>${x.g}</td><td>${x.n}</td><td>${x.PA}</td><td>${x.H}</td><td>${x.bb}</td><td>${x.k}</td><td>${x.R}</td><td>${x.ER}</td><td>${f3(x.ba)}</td><td>${fp(x.sp)}</td><td>${fp(x.whp)}</td><td>${fp(x.fps)}</td><td>${fp(x.ahead)}</td></tr>`).join('')}</tbody></table>`:'<p class="mut">No Cal pitchers in this selection.</p>';
-$('#lb').innerHTML=leaders('Batting average',top(BL,'ba'),x=>f3(x.ba),bl)+leaders('On-base %',top(BL,'obp'),x=>f3(x.obp),bl)+leaders('Slugging',top(BL,'slg'),x=>f3(x.slg),bl)+leaders('Quality AB %',top(BL,'qabP'),x=>fp(x.qabP),bl)+leaders('Home runs',top(BL.filter(x=>x.hr>0),'hr'),x=>x.hr,bl);
-$('#lbn').textContent=`Batters with at least ${MINPA} plate appearances (2 per game × ${gs.length} game${gs.length==1?'':'s'}).`;
-const pc={};R.forEach(p=>pc[p.game]=(pc[p.game]||0)+1);
-const recent=[...gs].sort((a,b)=>fmtDate(b.date).localeCompare(fmtDate(a.date))).slice(0,10);
-$('#rg').innerHTML=`<table><thead><tr><th>Date</th><th>Matchup</th><th>Score</th><th></th><th>Pitches</th><th></th></tr></thead><tbody>${recent.map(g=>`<tr><td>${E(fmtDate(g.date))}</td><td>${E(g.away)} at ${E(g.home)}</td><td>${g.awayScore===''||g.awayScore==null?'—':E(g.awayScore)+'–'+E(g.homeScore)}</td><td>${result(g)}</td><td>${pc[g.id]||0}</td><td><a href="stats.html?game=${encodeURIComponent(g.id)}">Open stats</a></td></tr>`).join('')}</tbody></table>`;
-const om={};gs.forEach(g=>[g.home,g.away].filter(x=>x&&!cal(x)).forEach(x=>{const o=om[x]=om[x]||{n:0,last:''};o.n++;if(fmtDate(g.date)>o.last)o.last=fmtDate(g.date)}));
-const ops=Object.entries(om).sort((a,b)=>b[1].last.localeCompare(a[1].last));
-$('#op').innerHTML=ops.length?`<table><thead><tr><th>Opponent</th><th>Games</th><th>Last played</th><th>Scouting</th></tr></thead><tbody>${ops.map(([x,o])=>`<tr><td>${E(x)}</td><td>${o.n}</td><td>${E(o.last)}</td><td><a href="stats.html?typ=${typ}&team=${encodeURIComponent(x)}&tab=b">Their batters</a> · <a href="stats.html?typ=${typ}&team=${encodeURIComponent(x)}&tab=p">Their pitchers</a></td></tr>`).join('')}</tbody></table>`:'<p class="mut">No opponents in this selection.</p>'}
-function tiles(){let live='';try{const d=JSON.parse(ls.get('sbk')||'null');if(d&&d.S&&(d.S.pitches||[]).length){live=`<a class="tile live" href="chart.html"><b>Resume game in progress</b><span>${E(d.S.g.away||'Away')} at ${E(d.S.g.home||'Home')} · ${d.S.pitches.length} pitches charted on this device</span></a>`}}catch(e){}
-$('#tiles').innerHTML=live+`<a class="tile" href="chart.html"><b>Chart a game</b><span>Live pitch charting and scorebook</span></a><a class="tile" href="bullpen.html"><b>Bullpen</b><span>Chart bullpens: intended vs. actual location, velo, pitch type</span></a><a class="tile" href="stats.html"><b>Data</b><span>Filter any player, team, pitch type or count</span></a><a class="tile" href="lab.html"><b>Analytics lab</b><span>Tunneling, sequencing, expected outcomes, win probability</span></a><a class="tile" href="rapsodo.html"><b>Rapsodo</b><span>Upload sessions, view movement, spin and location</span></a><a class="tile" href="stats.html?tab=d"><b>Upload past data</b><span>Load Sheet CSVs, manage games</span></a><a class="tile" href="stats.html?tab=p"><b>Pitching</b><span>Every pitcher: lines, splits, locations</span></a><a class="tile" href="stats.html?tab=b"><b>Batting</b><span>Every batter: lines, splits, spray charts</span></a>`}
-tiles();
-document.addEventListener('click',e=>{const b=e.target.closest('#typseg button');if(b){typ=b.dataset.v;render()}});
-$('#df').onchange=e=>{since=e.target.value;render()};
-$('#rf').onclick=()=>connect();
-$('#pwb').onclick=()=>{PASS=$('#pw').value;cfg.dbpass=PASS;ls.set('sbcfg',JSON.stringify(cfg));connect()};
-$('#pw').onkeydown=e=>{if(e.key=='Enter')$('#pwb').click()};
-async function connect(){try{await loadAll();$('#gate').hidden=true;$('#app').hidden=false;render()}catch(e){$('#app').hidden=true;$('#gate').hidden=false;$('#gmsg').textContent=e.status==401?(PASS?'That passcode is not right.':''):e.message}}
-if(PASS)connect();else $('#gate').hidden=false;
+var D, F = { scope: 'season', opp: 'all', loc: 'all', minPA: 0 }, TAB = 'bat', S = SE.S, f = SE.fmt;
+SE.boot(function () { return SE.load().then(function (d) { D = d; build(); }); });
+function games() {
+  return D.games.filter(function (g) {
+    return (F.scope === 'all' || SE.inSeason(g.date)) && (F.opp === 'all' || g.opp === F.opp) && (F.loc === 'all' || (F.loc === 'home') === !!g.home);
+  });
+}
+function tmFor(gs) { var ids = {}; gs.forEach(function (g) { ids[g.date] = 1; }); return D.pitches.filter(function (p) { return (F.scope === 'all' || SE.inSeason(p.date)); }); }
+function build() {
+  var opps = Array.from(new Set(D.games.map(function (g) { return g.opp; }))).sort();
+  SE.$('#filters').innerHTML = '<label>Dates<select id="fs">' + SE.opts([['season', 'Regular season'], ['all', 'All dates']], F.scope) + '</select></label>' +
+    '<label>Opponent<select id="fo">' + SE.opts([['all', 'All opponents']].concat(opps), F.opp) + '</select></label><label>Home / away<select id="fl">' + SE.opts([['all', 'All'], ['home', 'Home'], ['away', 'Away']], F.loc) + '</select></label>' +
+    '<label>Min PA<input id="fm" type="number" min="0" value="' + F.minPA + '" style="width:80px"></label><span class="mut" style="margin-left:auto">' + D.games.length + ' box scores · ' + D.pitches.length + ' TrackMan pitches</span>';
+  ['fs', 'fo', 'fl'].forEach(function (id) { SE.$('#' + id).onchange = function () { F.scope = SE.$('#fs').value; F.opp = SE.$('#fo').value; F.loc = SE.$('#fl').value; render(); }; });
+  SE.$('#fm').oninput = function () { F.minPA = +this.value || 0; render(); };
+  var tabs = [['bat', 'Batting'], ['pit', 'Pitching'], ['tmb', 'TrackMan hitters'], ['tmp', 'TrackMan pitchers'], ['log', 'Game log']];
+  SE.$('#tabs').innerHTML = tabs.map(function (t) { return '<button data-t="' + t[0] + '" class="' + (t[0] === TAB ? 'on' : '') + '">' + t[1] + '</button>'; }).join('');
+  SE.$$('#tabs button').forEach(function (b) { b.onclick = function () { TAB = b.dataset.t; SE.$$('#tabs button').forEach(function (x) { x.classList.toggle('on', x === b); }); render(); }; });
+  render();
+}
+function tiles(gs) {
+  var w = gs.filter(function (g) { return g.result === 'W'; }).length, l = gs.filter(function (g) { return g.result === 'L'; }).length, rs = gs.reduce(function (s, g) { return s + g.rs; }, 0), ra = gs.reduce(function (s, g) { return s + g.ra; }, 0);
+  var bt = S.boxBat(gs), pt = S.boxPit(gs), sum = function (a, k) { return a.reduce(function (s, x) { return s + x[k]; }, 0); };
+  var T = S.finishBat({ ab: sum(bt, 'ab'), h: sum(bt, 'h'), d: sum(bt, 'd'), t: sum(bt, 't'), hr: sum(bt, 'hr'), bb: sum(bt, 'bb'), hbp: sum(bt, 'hbp'), sf: sum(bt, 'sf'), sh: sum(bt, 'sh'), so: sum(bt, 'so') });
+  var outs = sum(pt, 'outs'), er = sum(pt, 'er'), tm = D.pitches.filter(function (p) { return p.ours_b && (F.scope === 'all' || SE.inSeason(p.date)); }), tl = S.batLine(tm);
+  var t = function (k, v, s) { return '<div class="tile"><span>' + k + '</span><b>' + v + '</b>' + (s ? '<br><i>' + s + '</i>' : '') + '</div>'; };
+  SE.$('#tiles').innerHTML = t('Record', w + '-' + l, gs.length ? (rs / gs.length).toFixed(1) + ' RS/G · ' + (ra / gs.length).toFixed(1) + ' RA/G' : 'no games') + t('Team AVG', f.r3(T.avg)) + t('OBP', f.r3(T.obp)) + t('SLG', f.r3(T.slg)) + t('OPS', f.r3(T.ops)) + t('Team ERA', outs ? (er * 7 / (outs / 3)).toFixed(2) : '–') +
+    t('Miss%', f.p(tl.miss, 1), 'TrackMan, our hitters') + t('Chase%', f.p(tl.chase, 1), 'TrackMan') + t('Avg EV', f.n(tl.ev, 1), 'TrackMan') + t('Hard-hit%', f.p(tl.hhp, 0), '≥ ' + SE.cfg.hardHit + ' mph');
+}
+function render() {
+  var gs = games(); tiles(gs);
+  var v = SE.$('#view'), box = document.createElement('div'); v.innerHTML = ''; v.appendChild(box);
+  var tm = tmFor(gs);
+  if (TAB === 'bat') {
+    var tmb = S.group(tm.filter(function (p) { return p.ours_b; }), function (p) { return p.bk; }), rows = S.boxBat(gs).filter(function (r) { return r.PA >= F.minPA; }).map(function (r) {
+      var ps = tmb.map[r.key]; if (ps) { var l = S.batLine(ps); r.miss = l.miss; r.chase = l.chase; r.ev = l.ev; r.hhp = l.hhp; r.gbp = l.gbp; } return r; });
+    var C = function (k, l, fm, o) { return Object.assign({ k: k, label: l, fmt: fm }, o || {}); }, r3 = function (v) { return f.r3(v); }, pc = function (v) { return f.p(v, 1); };
+    SE.table(box, [C('name', 'Player', null, { left: true }), C('G', 'G'), C('PA', 'PA'), C('ab', 'AB'), C('r', 'R'), C('h', 'H'), C('d', '2B'), C('t', '3B'), C('hr', 'HR'), C('rbi', 'RBI'), C('bb', 'BB'), C('so', 'SO'), C('sb', 'SB'),
+      C('avg', 'AVG', r3, { tint: SE.tintFn(rows, 'avg') }), C('obp', 'OBP', r3, { tint: SE.tintFn(rows, 'obp') }), C('slg', 'SLG', r3, { tint: SE.tintFn(rows, 'slg') }), C('ops', 'OPS', r3, { tint: SE.tintFn(rows, 'ops') }), C('kp', 'K%', pc), C('bbp', 'BB%', pc),
+      C('miss', 'Miss%', pc, { tip: 'TrackMan: whiffs per swing', tint: SE.tintFn(rows, 'miss', 2, true) }), C('chase', 'Chase%', pc, { tip: 'TrackMan: swings at pitches outside the zone', tint: SE.tintFn(rows, 'chase', 2, true) }), C('ev', 'Avg EV', function (v) { return f.n(v, 1); }), C('hhp', 'Hard%', pc)], rows, { sort: 'ops', empty: 'No box scores in this view. Add them on the Data page (or try the demo data).' });
+  } else if (TAB === 'pit') {
+    var prow = S.boxPit(gs), tmp = S.group(tm.filter(function (p) { return p.ours_p; }), function (p) { return p.pk; });
+    prow.forEach(function (r) { var ps = tmp.map[r.key]; if (ps) { var l = S.pitLine(ps); r.velo = l.velo; r.miss = l.miss; r.strike = l.strike; } });
+    var Cp = function (k, l, fm, o) { return Object.assign({ k: k, label: l, fmt: fm }, o || {}); };
+    SE.table(box, [Cp('name', 'Pitcher', null, { left: true }), Cp('G', 'G'), Cp('ip', 'IP', function (v, r) { return r.ipTxt; }), Cp('h', 'H'), Cp('r', 'R'), Cp('er', 'ER'), Cp('bb', 'BB'), Cp('so', 'SO'), Cp('hr', 'HR'), Cp('era', 'ERA', function (v) { return f.n(v, 2); }, { dir: 'asc', tint: SE.tintFn(prow, 'era', 2, true) }), Cp('whip', 'WHIP', function (v) { return f.n(v, 2); }, { dir: 'asc' }), Cp('k7', 'K/7', function (v) { return f.n(v, 1); }), Cp('bb7', 'BB/7', function (v) { return f.n(v, 1); }, { dir: 'asc' }),
+      Cp('velo', 'Velo', function (v) { return f.n(v, 1); }, { tip: 'TrackMan' }), Cp('strike', 'Strike%', function (v) { return f.p(v, 0); }), Cp('miss', 'Miss%', function (v) { return f.p(v, 0); })], prow, { sort: 'ip', empty: 'No pitching lines yet.' });
+  } else if (TAB === 'tmb' || TAB === 'tmp') {
+    var bat = TAB === 'tmb', g = S.group(tm.filter(function (p) { return bat ? p.ours_b : p.ours_p; }), function (p) { return bat ? p.bk : p.pk; }), xs = null, rr = [];
+    g.keys.forEach(function (k) { var a = g.map[k], l = bat ? S.batLine(a) : S.pitLine(a); l.name = SE.cleanName(bat ? a[0].bat : a[0].pit); l.n = a.length; l.hand = bat ? a[0].bs : a[0].ph; if (!bat || l.PA >= F.minPA) rr.push(l); });
+    var P = function (v) { return f.p(v, 1); }, Q = function (k, l, fm, o) { return Object.assign({ k: k, label: l, fmt: fm }, o || {}); };
+    if (bat) SE.table(box, [Q('name', 'Player', null, { left: true }), Q('n', 'Pitches'), Q('PA', 'PA'), Q('BA', 'BA', f.r3), Q('OBP', 'OBP', f.r3), Q('SLG', 'SLG', f.r3), Q('OPS', 'OPS', f.r3, { tint: SE.tintFn(rr, 'OPS') }), Q('Kp', 'K%', P), Q('BBp', 'BB%', P), Q('swp', 'Swing%', P), Q('miss', 'Miss%', P, { tint: SE.tintFn(rr, 'miss', 2, true) }), Q('chase', 'Chase%', P, { tint: SE.tintFn(rr, 'chase', 2, true) }), Q('ev', 'Avg EV', function (v) { return f.n(v, 1); }), Q('maxEv', 'Max EV', function (v) { return f.n(v, 1); }), Q('hhp', 'Hard%', P, { tint: SE.tintFn(rr, 'hhp') }), Q('gbp', 'GB%', P), Q('la', 'Avg LA', function (v) { return f.n(v, 1); })], rr, { sort: 'n', empty: 'No TrackMan data for our hitters yet. Sync or upload files on the Data page.' });
+    else SE.table(box, [Q('name', 'Pitcher', null, { left: true }), Q('n', 'Pitches'), Q('PA', 'BF'), Q('velo', 'Velo', function (v) { return f.n(v, 1); }), Q('spin', 'Spin', function (v) { return f.n(v); }), Q('strike', 'Strike%', P), Q('zone', 'Zone%', P), Q('fps', 'FPS%', P), Q('miss', 'Miss%', P, { tint: SE.tintFn(rr, 'miss') }), Q('chase', 'Chase%', P, { tint: SE.tintFn(rr, 'chase') }), Q('csw', 'CSW%', P), Q('Kp', 'K%', P), Q('BBp', 'BB%', P), Q('BA', 'BA against', f.r3, { dir: 'asc' }), Q('ev', 'EV against', function (v) { return f.n(v, 1); }), Q('hhp', 'Hard% against', P, { dir: 'asc' })], rr, { sort: 'n', empty: 'No TrackMan data for our pitchers yet.' });
+  } else {
+    var lr = gs.slice().reverse().map(function (g) { return { date: g.date, opp: (g.home ? 'vs ' : '@ ') + g.opp, result: g.result, score: g.rs + '–' + g.ra, h: g.h, rs: g.rs, ra: g.ra, loc: g.home ? 'Home' : 'Away' }; });
+    SE.table(box, [{ k: 'date', label: 'Date', left: true }, { k: 'opp', label: 'Opponent', left: true }, { k: 'result', label: 'Result', fmt: function (v, r) { return '<span class="chip ' + (v === 'W' ? 'w' : 'l') + '">' + v + '</span> ' + r.score; } }, { k: 'rs', label: 'RS' }, { k: 'ra', label: 'RA' }, { k: 'h', label: 'H' }], lr, { sort: 'date', empty: 'No games yet.' });
+  }
+}
 </script></body></html>

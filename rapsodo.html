@@ -34,7 +34,8 @@ svg{display:block;width:100%;max-width:380px;margin:auto}svg.wide{max-width:900p
 @media print{header,.tabs,#gate,.noprint,button{display:none!important}body{background:#fff}main{padding:0}.card{box-shadow:none;break-inside:avoid}@page{margin:10mm}}
 </style></head><body>
 <header><a href="index.html"><img src="logo.jpg" alt="Cal Softball"></a><b>Rapsodo</b>
-<nav class="hnav"><a href="index.html">Home</a><a href="chart.html">Chart a game</a><a href="bullpen.html">Bullpen</a><a href="stats.html">Data</a><a class="on" href="rapsodo.html">Rapsodo</a><a href="lab.html">Lab</a></nav><button id="pr">Print / PDF</button><button id="rf">Refresh</button></header>
+<nav class="hnav"></nav><button id="pr">Print / PDF</button><button id="rf">Refresh</button></header>
+<script src="nav.js"></script>
 <main>
 <div id="gate" class="card" hidden><h3>Team passcode</h3><p>Enter the team passcode to load the shared database.</p><div class="row"><label>Passcode<input id="pw" type="password" autocomplete="off"></label><button class="go" id="pwb">Connect</button></div><p id="gmsg" class="bad"></p></div>
 <div id="app" hidden>
@@ -94,7 +95,7 @@ const players=()=>{const m=new Map();METAS.forEach(x=>{const k=x.playerId||slug(
 const curPlayer=()=>players().find(p=>p.key==st.player);
 const rowsOf=s=>s.rows.map(r=>{const o={};s.header.forEach((k,i)=>o[k]=r[i]);if(!o.Conf){o.VBs=o.HBs=o.Gyro=null}if(o.RelHt===0&&o.RelSide===0){o.RelHt=o.RelSide=o.RAng=o.HAng=null}return o});
 async function ensureLoaded(metas){const need=metas.filter(m=>!CACHE[m.id]).map(m=>m.id);for(let i=0;i<need.length;i+=10){const j=await api('?ids='+need.slice(i,i+10).join(','));(j.sessions||[]).forEach(s=>CACHE[s.meta.id]=rowsOf(s))}}
-async function loadList(){const j=await api('');METAS=j.sessions||[];const pl=players();if(!pl.some(p=>p.key==st.player)){st.player=pl[0]?pl[0].key:'';st.sess=pl[0]?pl[0].metas[0].date:'all'}}
+async function loadList(){const j=await api('');METAS=(j.sessions||[]).filter(m=>String(m.date)<'2027-01-01');const pl=players();if(!pl.some(p=>p.key==st.player)){st.player=pl[0]?pl[0].key:'';st.sess=pl[0]?pl[0].metas[0].date:'all'}}
 function selMetas(){const p=curPlayer();if(!p)return[];return st.sess=='all'?p.metas:p.metas.filter(m=>m.date==st.sess)}
 /* ---- svg ---- */
 const niceStep=r=>r>60?10:r>30?5:r>14?2:r>6?1:.5;

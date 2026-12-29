@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cal Softball · Scouting reports</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="icon" href="logo.jpg"><link rel="stylesheet" href="app.css">
+</head><body>
+<header><img src="logo.jpg" alt=""><b>Cal Softball</b><nav class="hnav"></nav></header>
+<script src="nav.js"></script>
+<main><div class="builder">
+<div class="side card noprint" id="side"></div>
+<div><div class="bar noprint" id="bar"></div><div class="sheet" id="sheet"></div></div>
+</div></main>
+<script src="core.js"></script><script src="parse.js"></script><script src="stats.js"></script><script src="viz.js"></script><script src="report.js"></script><script src="ui.js"></script><script src="demo.js"></script>
+<script>
+var D, MODELS = {}, TPLS = [], DOCS = [], esc = SE.esc, $ = SE.$, R = SE.R;
+var CFG = { name: '', opp: '', from: '', to: '', title: '', date: '', mods: [] }, open = {}, timer;
+SE.boot(function () {
+  return SE.load().then(function (d) {
+    D = d; return Promise.all([SE.store.list('model').then(function (m) { return SE.store.many('model', m.map(function (x) { return x.id; })); }), SE.store.list('tpl'), SE.store.list('doc')]);
+  }).then(function (r) {
+    r[0].forEach(function (x) { MODELS[x.meta.id] = Object.assign({ name: x.meta.name }, x.data); }); TPLS = r[1]; DOCS = r[2];
+    var teams = R.teams(D.pitches), qs = new URLSearchParams(location.search);
+    CFG.opp = qs.get('opp') || teams[0] || ''; CFG.date = new Date().toISOString().slice(0, 10); CFG.mods = clone(R.TEMPLATES.defense.mods);
+    if (qs.get('doc')) return loadDoc(qs.get('doc')); panel(); draw();
+  });
+});
+function clone(x) { return JSON.parse(JSON.stringify(x)); }
+function ctx() { return R.context(D, CFG.opp, { from: CFG.from, to: CFG.to, models: MODELS, title: CFG.title, date: CFG.date }); }
+function draw() {
+  var c = ctx(), teams = R.teams(D.pitches);
+  $('#sheet').classList.toggle('wide', false);
+  if (!D.pitches.length) $('#sheet').innerHTML = '<div class="mempty">No TrackMan data yet. Upload or sync files on the Data page, or switch on the demo data to design a template.</div>';
+  else if (!c.bats.length && !c.pits.length) $('#sheet').innerHTML = '<div class="mempty">No pitches found for “' + esc(CFG.opp) + '” in this date range.</div>';
+  else $('#sheet').innerHTML = R.render(CFG.mods, c);
+  $('#bar').innerHTML = '<span class="mut">' + c.bats.length + ' pitches by their hitters · ' + c.pits.length + ' by their pitchers</span><span style="flex:1"></span><button class="pri" id="print">Print / Save as PDF</button>';
+  $('#print').onclick = function () { window.print(); };
+}
+function later() { clearTimeout(timer); timer = setTimeout(draw, 200); }
+function panel() {
+  var teams = R.teams(D.pitches); if (CFG.opp && teams.indexOf(CFG.opp) < 0) teams.unshift(CFG.opp);
+  var h = '<h3>Report</h3><label>Opponent<select id="opp">' + SE.opts(teams.length ? teams : ['(no teams yet)'], CFG.opp) + '</select></label><div class="row" style="margin-top:6px"><label>From<input type="date" id="from" value="' + esc(CFG.from) + '" style="width:140px"></label><label>To<input type="date" id="to" value="' + esc(CFG.to) + '" style="width:140px"></label></div>' +
+    '<label style="margin-top:6px">Date shown on report<input type="date" id="rdate" value="' + esc(CFG.date) + '"></label>' +
+    '<h3 style="margin-top:14px">Start from</h3><div class="row"><select id="tpl" style="flex:1"><option value="">Choose a template…</option>' + Object.keys(R.TEMPLATES).map(function (k) { return '<option value="b:' + k + '">' + esc(R.TEMPLATES[k].name) + '</option>'; }).join('') + TPLS.map(function (t) { return '<option value="s:' + esc(t.id) + '">' + esc(t.name) + ' (saved)</option>'; }).join('') + '</select><button id="savetpl" class="sm">Save as template</button></div>' +
+    '<h3 style="margin-top:14px">Sections</h3><div id="mods">' + CFG.mods.map(modHTML).join('') + '</div><div class="row" style="margin-top:6px"><select id="addm" style="flex:1"><option value="">Add a section…</option>' + Object.keys(R.MODULES).map(function (k) { return '<option value="' + k + '">' + esc(R.MODULES[k].label) + '</option>'; }).join('') + '</select></div>' +
+    '<h3 style="margin-top:14px">Save this report</h3><div class="row"><input id="rname" placeholder="e.g. Stanford series, Feb 20" value="' + esc(CFG.name) + '" style="flex:1"><button id="saverep" class="go sm">Save</button></div>' +
+    (DOCS.length ? '<div style="margin-top:8px">' + DOCS.sort(function (a, b) { return b.updated - a.updated; }).map(function (d) { return '<div class="row" style="justify-content:space-between;margin:3px 0"><a href="#" data-doc="' + esc(d.id) + '">' + esc(d.name) + '</a><button class="sm danger" data-del="' + esc(d.id) + '">×</button></div>'; }).join('') + '</div>' : '');
+  $('#side').innerHTML = h; wire();
+}
+function modHTML(m, i) {
+  var mod = R.MODULES[m.id], o = Object.assign(R.defaultOpts(m.id), m.opts || {}), isOpen = open[i];
+  return '<div class="mod' + (m.on === false ? ' off' : '') + '" data-i="' + i + '"><div class="mh2"><input type="checkbox" class="on" ' + (m.on === false ? '' : 'checked') + ' style="min-height:0;width:16px"><b>' + esc(m.heading || mod.label) + '</b><button class="up" title="Move up">↑</button><button class="dn" title="Move down">↓</button><button class="ex" title="Options">' + (isOpen ? '▴' : '⚙') + '</button></div>' +
+    (isOpen ? '<div class="mo"><div class="sub">' + esc(mod.desc) + '</div><label>Section heading<input class="hd_" value="' + esc(m.heading || '') + '" placeholder="' + esc(mod.label) + '"></label><label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" class="pb" ' + (m.pb ? 'checked' : '') + ' style="min-height:0"> Start on a new page</label>' +
+      (mod.opts || []).map(function (d) {
+        var v = o[d.k], id = 'o_' + d.k;
+        if (d.type === 'select') return '<label>' + esc(d.label) + '<select data-k="' + d.k + '">' + SE.opts(d.choices, v) + '</select></label>';
+        if (d.type === 'check') return '<label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" data-k="' + d.k + '" ' + (v ? 'checked' : '') + ' style="min-height:0"> ' + esc(d.label) + '</label>';
+        if (d.type === 'area') return '<label>' + esc(d.label) + '<textarea data-k="' + d.k + '">' + esc(v || '') + '</textarea></label>';
+        return '<label>' + esc(d.label) + '<input data-k="' + d.k + '" type="' + (d.type === 'number' ? 'number' : 'text') + '" value="' + esc(v == null ? '' : v) + '"></label>';
+      }).join('') + '<button class="sm danger rm">Remove section</button></div>' : '') + '</div>';
+}
+function wire() {
+  $('#opp').onchange = function () { CFG.opp = this.value; draw(); };
+  $('#from').onchange = function () { CFG.from = this.value; draw(); }; $('#to').onchange = function () { CFG.to = this.value; draw(); }; $('#rdate').onchange = function () { CFG.date = this.value; draw(); };
+  $('#tpl').onchange = function () {
+    var v = this.value; if (!v) return;
+    if (v[0] === 'b') { CFG.mods = clone(R.TEMPLATES[v.slice(2)].mods); open = {}; panel(); draw(); }
+    else SE.store.get('tpl', v.slice(2)).then(function (r) { CFG.mods = clone(r.data.mods); open = {}; panel(); draw(); });
+  };
+  $('#savetpl').onclick = function () { var n = prompt('Template name'); if (!n) return; var id = 't' + Date.now().toString(36); SE.store.put('tpl', { id: id, name: n }, { mods: CFG.mods }).then(function () { TPLS.push({ id: id, name: n }); panel(); SE.toast('Template saved'); }); };
+  $('#addm').onchange = function () { if (!this.value) return; CFG.mods.push({ id: this.value, pb: this.value !== 'notes' && this.value !== 'snapshot' }); open[CFG.mods.length - 1] = true; panel(); draw(); };
+  SE.$$('#mods .mod').forEach(function (el) {
+    var i = +el.dataset.i, m = CFG.mods[i];
+    el.querySelector('.on').onchange = function () { m.on = this.checked; panel(); draw(); };
+    el.querySelector('.up').onclick = function () { if (i > 0) { CFG.mods.splice(i - 1, 0, CFG.mods.splice(i, 1)[0]); open = {}; panel(); draw(); } };
+    el.querySelector('.dn').onclick = function () { if (i < CFG.mods.length - 1) { CFG.mods.splice(i + 1, 0, CFG.mods.splice(i, 1)[0]); open = {}; panel(); draw(); } };
+    el.querySelector('.ex').onclick = function () { open[i] = !open[i]; panel(); };
+    var rm = el.querySelector('.rm'); if (rm) rm.onclick = function () { CFG.mods.splice(i, 1); open = {}; panel(); draw(); };
+    var hd = el.querySelector('.hd_'); if (hd) hd.oninput = function () { m.heading = this.value; later(); };
+    var pb = el.querySelector('.pb'); if (pb) pb.onchange = function () { m.pb = this.checked; draw(); };
+    SE.$$('[data-k]', el).forEach(function (inp) { var h = function () { m.opts = m.opts || {}; var k = inp.dataset.k; m.opts[k] = inp.type === 'checkbox' ? inp.checked : (inp.type === 'number' ? (inp.value === '' ? '' : +inp.value) : inp.value); later(); }; inp.oninput = h; inp.onchange = h; });
+  });
+  $('#saverep').onclick = function () {
+    var n = $('#rname').value.trim() || (CFG.opp + ' ' + CFG.date); CFG.name = n; var id = CFG.id || 'd' + Date.now().toString(36); CFG.id = id;
+    SE.store.put('doc', { id: id, name: n, opp: CFG.opp }, CFG).then(function () { DOCS = DOCS.filter(function (d) { return d.id !== id; }); DOCS.push({ id: id, name: n, updated: Date.now() }); panel(); SE.toast('Report saved'); });
+  };
+  SE.$$('[data-doc]').forEach(function (a) { a.onclick = function (e) { e.preventDefault(); loadDoc(a.dataset.doc); }; });
+  SE.$$('[data-del]').forEach(function (b) { b.onclick = function () { if (confirm('Delete this saved report?')) SE.store.del('doc', b.dataset.del).then(function () { DOCS = DOCS.filter(function (d) { return d.id !== b.dataset.del; }); panel(); }); }; });
+}
+function loadDoc(id) { return SE.store.get('doc', id).then(function (r) { CFG = Object.assign({ name: '', opp: '', from: '', to: '', mods: [] }, r.data, { id: id }); open = {}; panel(); draw(); }); }
+</script></body></html>

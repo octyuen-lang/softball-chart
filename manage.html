@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cal Softball · Season data</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="icon" href="logo.jpg"><link rel="stylesheet" href="app.css">
+</head><body>
+<header><img src="logo.jpg" alt=""><b>Cal Softball</b><nav class="hnav"></nav></header>
+<script src="nav.js"></script>
+<main>
+<div class="tabs" id="tabs"></div>
+<div id="v"></div>
+</main>
+<script src="core.js"></script><script src="parse.js"></script><script src="stats.js"></script><script src="viz.js"></script><script src="ui.js"></script><script src="demo.js"></script>
+<script>
+var TAB = 'tm', esc = SE.esc, $ = SE.$, queue = [];
+SE.boot(function () { return SE.loadCfg().then(function () { tabs(); show(); }); });
+function tabs() {
+  var t = [['tm', 'TrackMan'], ['box', 'Box scores'], ['set', 'Settings']];
+  $('#tabs').innerHTML = t.map(function (x) { return '<button data-t="' + x[0] + '" class="' + (x[0] === TAB ? 'on' : '') + '">' + x[1] + '</button>'; }).join('');
+  SE.$$('#tabs button').forEach(function (b) { b.onclick = function () { TAB = b.dataset.t; tabs(); show(); }; });
+}
+function show() { ({ tm: viewTM, box: viewBox, set: viewSet })[TAB](); }
+function readFile(file) { return new Promise(function (ok, no) { var r = new FileReader(); r.onload = function () { ok(r.result); }; r.onerror = function () { no(new Error('Could not read ' + file.name)); }; r.readAsText(file); }); }
+function slug(s) { return String(s).toLowerCase().replace(/\.[a-z0-9]+$/, '').replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 70); }
+
+/* ================= TrackMan ================= */
+function viewTM() {
+  $('#v').innerHTML = '<div class="grid2"><div class="card"><h3>Sync from the TrackMan sharing pool</h3><p class="sub">Pulls new files from the pool over FTP using the login stored in your site settings (Vercel environment variables). Files already saved are skipped.</p><div class="row"><button class="go" id="sync">Sync new files</button> <button id="check">Check pool only</button></div><div id="syncout" class="sub" style="margin-top:8px"></div></div>' +
+    '<div class="card"><h3>Upload CSV files</h3><div class="drop" id="drop">Drag TrackMan CSV files here<br><span class="sub">or</span><br><button id="pick">Choose files</button><input type="file" id="file" accept=".csv,text/csv" multiple hidden></div><div id="upout" class="sub" style="margin-top:8px"></div></div></div>' +
+    '<div class="card"><h3>Saved TrackMan files</h3><div id="tmlist" class="sub">Loading…</div></div>';
+  $('#pick').onclick = function () { $('#file').click(); }; $('#file').onchange = function () { upload(this.files); };
+  var d = $('#drop'); ['dragenter', 'dragover'].forEach(function (e) { d.addEventListener(e, function (ev) { ev.preventDefault(); d.classList.add('over'); }); });
+  ['dragleave', 'drop'].forEach(function (e) { d.addEventListener(e, function (ev) { ev.preventDefault(); d.classList.remove('over'); }); });
+  d.addEventListener('drop', function (ev) { upload(ev.dataTransfer.files); });
+  $('#sync').onclick = function () { sync(true); }; $('#check').onclick = function () { sync(false); };
+  listTM();
+}
+function listTM() {
+  SE.store.list('tm').then(function (m) {
+    m.sort(function (a, b) { return String(b.date) < String(a.date) ? -1 : 1; });
+    $('#tmlist').innerHTML = m.length ? '<div class="wrap"><table class="dt"><thead><tr><th>Date</th><th>Away</th><th>Home</th><th>Pitches</th><th>Source</th><th></th></tr></thead><tbody>' + m.map(function (x) { return '<tr><td>' + esc(x.date) + '</td><td>' + esc(x.away || '') + '</td><td>' + esc(x.home || '') + '</td><td>' + x.n + '</td><td class="mut" style="text-align:left">' + esc(x.src || '') + '</td><td><button class="sm danger" data-id="' + esc(x.id) + '">Delete</button></td></tr>'; }).join('') + '</tbody></table></div>' : 'No TrackMan files yet.';
+    SE.$$('#tmlist button').forEach(function (b) { b.onclick = function () { if (confirm('Delete this file from the database?')) SE.store.del('tm', b.dataset.id).then(function () { SE.DATA = null; listTM(); }); }; });
+  }).catch(err);
+}
+function err(e) { if (e && e.message === 'NEED_PASS') throw e; SE.toast(e.message || e); }
+function saveTM(name, text, srcPath) {
+  var r = SE.parseTM(text), team = function (k) { var c = {}; r.data.r.forEach(function (x) { var v = x[SE.TMKEYS.indexOf(k)]; if (v) c[v] = 1; }); return Object.keys(c); };
+  var d = r.dates[0] || '', home = (r.data.r[0] && r.data.r[0][SE.TMKEYS.indexOf('home')]) || '', away = (r.data.r[0] && r.data.r[0][SE.TMKEYS.indexOf('away')]) || '';
+  if (!home || !away) { var ts = team('pt').concat(team('bt')).filter(function (v, i, a) { return a.indexOf(v) === i; }); away = away || ts[0] || ''; home = home || ts[1] || ''; }
+  var id = 'tm_' + (d || 'x') + '_' + slug(srcPath || name);
+  return SE.store.put('tm', { id: id, date: d, home: home, away: away, n: r.n, src: srcPath || name }, r.data).then(function () { return { r: r, id: id }; });
+}
+function upload(files) {
+  files = Array.prototype.slice.call(files || []); var out = $('#upout'); out.innerHTML = ''; var chain = Promise.resolve();
+  files.forEach(function (f) { chain = chain.then(function () { return readFile(f).then(function (t) { return saveTM(f.name, t, f.name); }).then(function (x) {
+    out.innerHTML += '<div>✔ ' + esc(f.name) + ': ' + x.r.n + ' pitches (' + esc(x.r.dates.join(', ')) + ')' + (x.r.missing.length ? ' <span class="warn">no column for: ' + esc(x.r.missing.join(', ')) + '</span>' : '') + '</div>';
+  }).catch(function (e) { out.innerHTML += '<div class="warn">✖ ' + esc(f.name) + ': ' + esc(e.message) + '</div>'; }); }); });
+  chain.then(function () { SE.DATA = null; listTM(); });
+}
+function sync(pull) {
+  var out = $('#syncout'); out.textContent = 'Connecting to the pool…';
+  Promise.all([SE.demo ? Promise.reject(new Error('Sync is off in demo mode. Use “Use real data” first, or upload a CSV.')) : SE.call('/api/tmsync'), SE.store.list('tm')]).then(function (r) {
+    var have = {}; r[1].forEach(function (m) { have[m.src] = 1; });
+    var files = (r[0].files || []).filter(function (x) { return !/positioning|ballpos|player_?pos/i.test(x.path); }), fresh = files.filter(function (x) { return !have[x.path]; });
+    out.innerHTML = files.length + ' CSV files in the pool, ' + fresh.length + ' new.';
+    if (!pull || !fresh.length) return;
+    var batch = fresh.slice(0, 15), i = 0, saved = 0, skipped = [];
+    var next = function () {
+      if (i >= batch.length) { out.innerHTML += '<br>Done: saved ' + saved + ' file(s).' + (skipped.length ? ' Skipped: ' + esc(skipped.join('; ')) : '') + (fresh.length > batch.length ? ' Press Sync again for the remaining ' + (fresh.length - batch.length) + '.' : ''); SE.DATA = null; listTM(); return; }
+      var x = batch[i++]; out.innerHTML = 'Pulling ' + i + ' of ' + batch.length + ': ' + esc(x.path);
+      return SE.call('/api/tmsync?path=' + encodeURIComponent(x.path)).then(function (j) { return saveTM(x.path.split('/').pop(), j.text, x.path).then(function () { saved++; }, function (e) { skipped.push(x.path.split('/').pop() + ' (' + e.message + ')'); }); }).then(next);
+    };
+    return next();
+  }).catch(function (e) { if (e.message === 'NEED_PASS') throw e; out.innerHTML = '<span class="warn">' + esc(e.message) + '</span>'; });
+}
+
+/* ================= Box scores ================= */
+function viewBox() {
+  $('#v').innerHTML = '<div class="card"><h3>Add a box score</h3><p class="sub">Paste a stats.ncaa.org (or school site) box-score link, or paste/upload the page’s HTML. You will see what was found before anything is saved.</p>' +
+    '<div class="row"><label style="flex:1;min-width:240px">Box-score link<input id="url" placeholder="https://stats.ncaa.org/contests/…/box_score"></label><button class="go" id="fetch">Fetch</button></div>' +
+    '<div class="row" style="margin-top:8px"><label style="flex:1;min-width:240px">…or paste the page source<textarea id="paste" placeholder="Open the box score, right-click → View page source, select all, paste here"></textarea></label><div><button id="parse">Read pasted HTML</button><br><br><button id="pickh">Upload .html files</button><input type="file" id="hfile" accept=".html,.htm,text/html" multiple hidden></div></div><div id="boxmsg" class="sub" style="margin-top:6px"></div></div>' +
+    '<div id="review"></div><div class="card"><h3>Saved box scores</h3><div id="boxlist" class="sub">Loading…</div></div>';
+  $('#fetch').onclick = function () {
+    var u = $('#url').value.trim(); if (!u) return; $('#boxmsg').textContent = 'Fetching…';
+    (SE.demo ? Promise.reject(new Error('Fetching is off in demo mode.')) : SE.call('/api/ncaa?url=' + encodeURIComponent(u))).then(function (j) { $('#boxmsg').textContent = ''; review(j.html, u); }).catch(function (e) { if (e.message === 'NEED_PASS') throw e; $('#boxmsg').innerHTML = '<span class="warn">' + esc(e.message) + '</span>'; });
+  };
+  $('#parse').onclick = function () { var t = $('#paste').value; if (t.length < 200) { $('#boxmsg').textContent = 'Paste the full page source first.'; return; } review(t, ''); };
+  $('#pickh').onclick = function () { $('#hfile').click(); };
+  $('#hfile').onchange = function () { var fs = Array.prototype.slice.call(this.files); fs.reduce(function (p, f) { return p.then(function () { return readFile(f).then(function (t) { review(t, f.name, true); }); }); }, Promise.resolve()); };
+  listBox();
+}
+function review(html, src, append) {
+  var pr; try { pr = SE.parseBox(html); } catch (e) { $('#boxmsg').innerHTML = '<span class="warn">' + esc(e.message) + '</span>'; return; }
+  var g = SE.boxToGame(pr, { src: src }), id = 'r' + Math.random().toString(36).slice(2, 7), tn = pr.teams.map(function (t) { return t.name || 'Team'; });
+  var calIdx = SE.isOurs(tn[0]) ? 0 : SE.isOurs(tn[1]) ? 1 : 1;
+  var box = document.createElement('div'); box.className = 'card'; box.id = id;
+  box.innerHTML = '<h3>Review</h3>' + (pr.warnings.length ? '<div class="warn">' + pr.warnings.map(esc).join('<br>') + '</div>' : '') +
+    '<div class="row"><label>Which team is Cal?<select class="ci">' + tn.map(function (n, i) { return '<option value="' + i + '"' + (i === calIdx ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('') + '</select></label><label>Date<input class="dt_" type="date" value="' + esc(g.date) + '"></label><label>Opponent<input class="op" value="' + esc(g.opp) + '"></label><label>Game # (double-header)<input class="gn" style="width:70px" placeholder="1"></label><label>Home / away<select class="hm"><option value="1">Cal home</option><option value="0">Cal away</option></select></label></div>' +
+    '<div class="sub rsum" style="margin:8px 0"></div><div class="row"><button class="go sv">Save game</button><button class="cx">Discard</button></div>';
+  $('#review').insertBefore(box, append ? null : $('#review').firstChild);
+  function sum() {
+    var ci = +box.querySelector('.ci').value, gg = SE.boxToGame(pr, { calIndex: ci, date: box.querySelector('.dt_').value, opp: box.querySelector('.op').value, home: box.querySelector('.hm').value === '1', src: src, gameNo: box.querySelector('.gn').value.trim() });
+    box.querySelector('.rsum').innerHTML = '<b>' + esc(tn[ci]) + ' ' + gg.rs + ', ' + esc(gg.opp) + ' ' + gg.ra + '</b> · Cal batters: ' + gg.bat.length + ' (' + gg.bat.reduce(function (s, p) { return s + p.h; }, 0) + ' H) · Cal pitchers: ' + gg.pit.length + ' · opponent batters: ' + gg.obat.length + ' · opponent pitchers: ' + gg.opit.length + (gg.bat.length ? '<br>Hitters: ' + gg.bat.slice(0, 12).map(function (p) { return esc(p.name) + ' ' + p.h + '-' + p.ab; }).join(', ') : '');
+    return gg;
+  }
+  box.querySelector('.ci').onchange = function () { var ci = +this.value; box.querySelector('.op').value = tn[1 - ci]; box.querySelector('.hm').value = ci === 1 ? '0' : '1'; sum(); };
+  ['dt_', 'op', 'gn', 'hm'].forEach(function (c) { box.querySelector('.' + c).oninput = sum; });
+  box.querySelector('.ci').onchange(); box.querySelector('.cx').onclick = function () { box.remove(); };
+  box.querySelector('.sv').onclick = function () {
+    var gg = sum(); if (!gg.date) { SE.toast('Enter the game date first.'); return; }
+    var data = Object.assign({}, gg); delete data.id;
+    SE.store.put('box', { id: gg.id, date: gg.date, opp: gg.opp, home: gg.home, result: gg.result, rs: gg.rs, ra: gg.ra }, data).then(function () { SE.DATA = null; SE.toast('Saved ' + gg.opp + ' ' + gg.date); box.remove(); listBox(); }).catch(err);
+  };
+}
+function listBox() {
+  SE.store.list('box').then(function (m) {
+    m.sort(function (a, b) { return a.date < b.date ? 1 : -1; });
+    $('#boxlist').innerHTML = m.length ? '<div class="wrap"><table class="dt"><thead><tr><th>Date</th><th>Opponent</th><th>Result</th><th></th></tr></thead><tbody>' + m.map(function (x) { return '<tr><td>' + esc(x.date) + '</td><td>' + (x.home ? 'vs ' : '@ ') + esc(x.opp) + '</td><td>' + esc(x.result) + ' ' + x.rs + '–' + x.ra + '</td><td><button class="sm danger" data-id="' + esc(x.id) + '">Delete</button></td></tr>'; }).join('') + '</tbody></table></div>' : 'No box scores saved yet.';
+    SE.$$('#boxlist button').forEach(function (b) { b.onclick = function () { if (confirm('Delete this box score?')) SE.store.del('box', b.dataset.id).then(function () { SE.DATA = null; listBox(); }); }; });
+  }).catch(err);
+}
+
+/* ================= Settings ================= */
+function viewSet() {
+  var c = SE.cfg, z = c.zone, kv = function (o) { return Object.keys(o).map(function (k) { return k + '=' + o[k]; }).join('\n'); };
+  $('#v').innerHTML = '<div class="card"><h3>Strike zone and thresholds</h3><p class="sub">Used for chase rate, miss rate and zone grids. Plate location is in feet from the center of the plate (catcher’s view) and from the ground. Change these if TrackMan’s zone differs from your umpires’.</p><div class="row">' +
+    ['xl:Left edge (ft)', 'xr:Right edge (ft)', 'yb:Bottom (ft)', 'yt:Top (ft)'].map(function (s) { var p = s.split(':'); return '<label>' + p[1] + '<input id="z_' + p[0] + '" type="number" step=".01" value="' + z[p[0]] + '" style="width:110px"></label>'; }).join('') +
+    '<label>Hard-hit exit velocity (mph)<input id="hh" type="number" value="' + c.hardHit + '" style="width:110px"></label><label>Infield depth for spray (ft)<input id="ind" type="number" value="' + c.infieldDepth + '" style="width:110px"></label><label>Season starts<input id="ss" type="date" value="' + esc(c.seasonStart) + '"></label></div></div>' +
+    '<div class="card"><h3>Matching names and orientation</h3><div class="grid2"><label>Our team names in TrackMan / box scores (one per line)<textarea id="our">' + esc(c.ourTeam.join('\n')) + '</textarea></label><label>Player name fixes (variant=name we use, lowercase, one per line)<textarea id="na">' + esc(kv(c.nameAlias)) + '</textarea></label><label>Pitch type fixes (TrackMan name=our name, e.g. Rise=Riseball)<textarea id="ta">' + esc(kv(c.typeAlias)) + '</textarea></label></div>' +
+    '<div class="row" style="margin-top:8px"><label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="fx"' + (c.flipX ? ' checked' : '') + ' style="min-height:0"> Flip plate side (heat maps look mirrored)</label><label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="fd"' + (c.flipDir ? ' checked' : '') + ' style="min-height:0"> Flip spray direction (pulled balls on the wrong side)</label></div></div>' +
+    '<div class="row"><button class="go" id="savecfg">Save settings</button><button id="reset">Reset to defaults</button></div>' +
+    '<div class="card" style="margin-top:12px"><h3>Setup reminders</h3><p class="sub">TrackMan FTP login lives in Vercel → Settings → Environment Variables: <b>TM_FTP_HOST</b>, <b>TM_FTP_USER</b>, <b>TM_FTP_PASS</b>, optional <b>TM_FTP_DIR</b> (start folder), <b>TM_FTP_SECURE</b> (true for FTPS). It is never sent to the browser. Redeploy after changing it.</p></div>';
+  var kvp = function (s) { var o = {}; s.split('\n').forEach(function (l) { var i = l.indexOf('='); if (i > 0) o[l.slice(0, i).trim()] = l.slice(i + 1).trim(); }); return o; };
+  $('#savecfg').onclick = function () {
+    var n = Object.assign({}, SE.cfg, { zone: { xl: +$('#z_xl').value, xr: +$('#z_xr').value, yb: +$('#z_yb').value, yt: +$('#z_yt').value }, hardHit: +$('#hh').value, infieldDepth: +$('#ind').value, seasonStart: $('#ss').value, ourTeam: $('#our').value.split('\n').map(function (s) { return s.trim(); }).filter(Boolean), nameAlias: kvp($('#na').value), typeAlias: kvp($('#ta').value), flipX: $('#fx').checked, flipDir: $('#fd').checked });
+    SE.saveCfg(n).then(function () { SE.DATA = null; SE.toast('Settings saved'); }).catch(err);
+  };
+  $('#reset').onclick = function () { SE.saveCfg(JSON.parse(JSON.stringify(SE.DEFAULTS))).then(function () { SE.DATA = null; viewSet(); SE.toast('Reset'); }); };
+}
+</script></body></html>

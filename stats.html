@@ -34,7 +34,8 @@ svg{display:block;width:100%;max-width:360px;margin:auto}.zin{fill:rgba(253,181,
 summary{cursor:pointer;font-weight:600;color:var(--ink)}
 [hidden]{display:none!important}
 @media print{header,.tabs,#gate,#rf,button,details,.card .row,#typseg{display:none!important}body{background:#fff}main{padding:0}.card{box-shadow:none;break-inside:avoid}@page{margin:12mm}}</style></head><body>
-<header><a href="index.html"><img src="logo.jpg" alt="Cal Softball"></a><b>Team Data</b><nav class="hnav"><a href="index.html">Home</a><a href="chart.html">Chart a game</a><a href="bullpen.html">Bullpen</a><a href="stats.html" class="on">Data</a><a href="rapsodo.html">Rapsodo</a><a href="lab.html">Lab</a></nav><button id="pr">Print / PDF</button><button id="rf">Refresh</button></header>
+<header><a href="index.html"><img src="logo.jpg" alt="Cal Softball"></a><b>Team Data</b><nav class="hnav"></nav><button id="pr">Print / PDF</button><button id="rf">Refresh</button></header>
+<script src="nav.js"></script>
 <main>
 <div id="gate" class="card" hidden><h3>Team passcode</h3><p>Enter the passcode that was set as <b>TEAM_PASSCODE</b> in Vercel.</p><div class="row"><label>Passcode<input id="pw" type="password" autocomplete="off"></label><button class="go" id="pwb">Connect</button></div><p id="gmsg" class="bad"></p></div>
 <div id="app" hidden>
@@ -68,8 +69,9 @@ if(!r.ok)throw Object.assign(new Error(j.error||'HTTP '+r.status),{status:r.stat
 function norm(g){const h=g.header,m=g.meta,ix={};h.forEach((k,i)=>ix[k]=i);const v=(r,k)=>ix[k]==null?'':r[ix[k]],n=(r,k)=>{const x=v(r,k);return x===''||x==null?null:+x};
 return g.rows.map(r=>({game:m.id,date:fmtDate(m.date||v(r,'Date')),gt:m.type||'game',pa:+v(r,'PA'),n:+v(r,'Pitch#'),bat:v(r,'Batter'),bt:v(r,'Batting Team'),side:/^(S|Slapper)$/.test(v(r,'Bats'))?'L':v(r,'Bats'),pit:v(r,'Pitcher'),pt:v(r,'Pitcher Team'),arm:v(r,'Throws'),ty:v(r,'Pitch Type'),v:n(r,'Velo'),x:n(r,'Zone X'),y:n(r,'Zone Y'),cnt:String(v(r,'Count')),res:v(r,'Pitch Result'),inn:v(r,'Inning'),half:v(r,'Half'),par:v(r,'PA Result')||'',ht:v(r,'Hit Type')||'',bs:String(v(r,'Bases')||''),ou:n(r,'Outs'),sx:n(r,'Spray X'),sy:n(r,'Spray Y'),f3:v(r,'F3P')||'',rd:String(v(r,'Run Detail')||'').split(';').filter(Boolean).map(s=>{const a=s.split('|');return{e:a[0],pn:a[1]||'',rbi:a[2]&&a[2]!='-'?a[2]:''}})})).filter(p=>p.pit&&p.bat)}
 const setSt=(t,bad)=>{$('#st').textContent=t;$('#st').className=bad?'bad':'mut'};
-async function loadAll(){setSt('Loading…');const l=await api('');GAMES=l.games||[];RAW=[];ROWS=[];
-for(let off=0;off<GAMES.length;off+=20){const j=await api('?all=1&offset='+off+'&limit=20');(j.games||[]).forEach(g=>{RAW.push(g);ROWS.push(...norm(g))})}
+const FALL_END='2027-01-01',fallOK=g=>fmtDate(g.date)<FALL_END; /* the Fall 2026 side only shows games dated before 2027 */
+async function loadAll(){setSt('Loading…');const l=await api(''),ALLG=l.games||[];GAMES=ALLG.filter(fallOK);const OK=new Set(GAMES.map(g=>g.id));RAW=[];ROWS=[];
+for(let off=0;off<ALLG.length;off+=20){const j=await api('?all=1&offset='+off+'&limit=20');(j.games||[]).filter(g=>OK.has(g.meta.id)).forEach(g=>{RAW.push(g);ROWS.push(...norm(g))})}
 const teams=teamList();if(!teams.some(cal)&&st.team=='*cal*')st.team=teams[0]||'*cal*';
 fillTeams();refreshGames();setSt(GAMES.length+' games, '+ROWS.length+' pitches loaded')}
 /* ---------- filters ---------- */
