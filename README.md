@@ -23,3 +23,22 @@ Fall 2026 keeps all fall data (games dated before 2027-01-01). Chart has the liv
 
 ## Look and feel
 Every page except `chart.html` now loads `nav.js`, which adds the left sidebar, logo, and light/dark switch (saved per browser). Season pages also get the top bar with search and a "New scouting report" button. Scouting reports and printouts stay white in dark mode so PDFs print the same.
+
+## Whole-site theme (new)
+- `theme.css` + `theme.js` give Fall, Rapsodo, Lab, Bullpen and Chart pages the same white / light-gray / blue-gold look with dark mode. Upload both files next to the HTML pages.
+- `leaders.html` is the new Leaderboards page. Scouting reports, players and leaderboards can now use our own charted games (Data source filter; switch off in Data > Settings).
+- `schedule.html` + `schedule.js`: the 2027 schedule (52 games) with Next up card and Prep buttons. Edit schedule.js to change it.
+- `roster.html` + `roster.js`: 2027 roster (24 players). Also feeds the name pickers in chart.html and bullpen.html. Add bats/throws in roster.js.
+
+## Series prep, packs, splits, names, sessions, pitch mix (new)
+- **Series prep** (Schedule page): opens the full report for that opponent using their last 8 games in our data. Change "Only their last N games" in the builder.
+- **Last-N splits**: Players page has a Games filter (3/5/8/10). Box-score line follows it.
+- **Report packs**: in the builder, "Report pack" bundles reports; `pack.html` prints them as one PDF with a cover page.
+- **Roster-aware names**: "J. Koontz", "Koontz, J." and "Koontz" resolve to the roster name (roster.js must load first). Opponent names are never mapped onto our roster.
+- **Session types**: TrackMan files are tagged game / bullpen / cage / practice (auto-detected on upload, editable in Data > TrackMan). Data > Settings > "Which sessions count" controls what feeds stats. Players page can include them with the Sessions filter.
+- **Optimal pitch mix**: report section "Optimal pitch mix" and a block on each pitcher in Players. Run values are in `S.RV` in stats.js.
+
+## Count-by-count scouting and TrackMan sync (new)
+- `splits.html` (Count explorer): split any hitter, pitcher or team by count, count group, pitch type, batter side or pitcher hand. Heat map / zone grid / table, stat, spectrum, perspective, last N games, CSV export. Modeled on the TruMedia Count split page.
+- Reports have a new "Count-by-count" section (12 count heat maps, or 4 grouped maps when a player has under 150 pitches, plus the split table). It is in the Full, Offense and Defense templates.
+- "Sync TrackMan" button in the top bar pulls new files from the FTP pool. Turn on auto-sync in Data > Settings to do it when the site opens (at most every 20 minutes).

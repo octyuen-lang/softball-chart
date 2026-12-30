@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cal Softball · Count explorer</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="icon" href="logo.jpg"><link rel="stylesheet" href="app.css">
+</head><body>
+<header><img src="logo.jpg" alt=""><b>Cal Softball</b><nav class="hnav"></nav></header>
+<script src="nav.js"></script>
+<main>
+<div class="bar noprint" id="bar" style="flex-wrap:wrap"></div>
+<div class="sheet wide" id="sheet"></div>
+</main>
+<script src="roster.js"></script><script src="core.js"></script><script src="parse.js"></script><script src="stats.js"></script><script src="viz.js"></script><script src="report.js"></script><script src="ui.js"></script><script src="demo.js"></script>
+<script>
+var D, S = SE.S, R = SE.R, V = SE.V, f = SE.fmt, esc = SE.esc, $ = SE.$, MODELS = {};
+var ST = { team: 'ours', role: 'bat', who: 'all', split: 'count', gfx: 'heat', stat: 'slg', spec: 'rainbow', persp: 'pitcher', last: 0, src: 'all', sess: 'g', type: 'all' };
+SE.boot(function () {
+  return SE.load().then(function (d) { D = d; return SE.store.list('model'); }).then(function (m) { return SE.store.many('model', m.map(function (x) { return x.id; })); }).then(function (ms) {
+    ms.forEach(function (x) { MODELS[x.meta.id] = Object.assign({ name: x.meta.name }, x.data); });
+    var q = new URLSearchParams(location.search); ['team', 'role', 'who', 'split', 'stat'].forEach(function (k) { if (q.get(k)) ST[k] = q.get(k); });
+    bar();
+  });
+});
+function base() { return (ST.sess === 'a' ? D.all : D.pitches).filter(function (p) { return ST.src === 'all' || p.src === ST.src; }); }
+function ctx() {
+  var team = ST.team === 'ours' ? null : ST.team, c = R.context({ pitches: base(), games: D.games }, team, { models: MODELS, last: team ? ST.last : 0 });
+  if (!team) { c.opp = 'Cal'; c.bats = base().filter(function (p) { return p.ours_b; }); c.pits = base().filter(function (p) { return p.ours_p; }); } return c;
+}
+function subject() {
+  var c = ctx(), list = ST.role === 'bat' ? R.batters(c) : R.pitchers(c), all = ST.role === 'bat' ? c.bats : c.pits, p = list.filter(function (x) { return x.key === ST.who; })[0];
+  var ps = p ? p.ps : all; if (ST.last && (ST.team === 'ours' || p)) ps = S.lastGames(ps, ST.last);
+  return { c: c, list: list, ps: ps, name: p ? p.name : (ST.team === 'ours' ? 'Cal' : ST.team) + (ST.role === 'bat' ? ' hitters' : ' pitchers'), p: p };
+}
+function bar() {
+  var c = ctx(), list = ST.role === 'bat' ? R.batters(c) : R.pitchers(c), teams = R.teams(base());
+  if (ST.who !== 'all' && !list.some(function (x) { return x.key === ST.who; })) ST.who = 'all';
+  var sel = function (id, label, opts, v) { return '<label>' + label + '<select id="' + id + '">' + SE.opts(opts, v) + '</select></label>'; };
+  $('#bar').innerHTML =
+    sel('team', 'Team', [['ours', 'Cal']].concat(teams.map(function (t) { return [t, t]; })), ST.team) +
+    '<div class="seg"><button data-r="bat" class="' + (ST.role === 'bat' ? 'on' : '') + '">Hitters</button><button data-r="pit" class="' + (ST.role === 'pit' ? 'on' : '') + '">Pitchers</button></div>' +
+    sel('who', 'Player', [['all', 'All (team)']].concat(list.map(function (x) { return [x.key, x.name + ' (' + x.n + ')']; })), ST.who) +
+    sel('split', 'Split by', [['count', 'Count'], ['group', 'Count group'], ['type', 'Pitch type'], ['bside', 'Batter side'], ['phand', 'Pitcher hand']], ST.split) +
+    sel('gfx', 'Graphics', [['heat', 'Heat map'], ['zone', 'Zone grid'], ['none', 'Table only']], ST.gfx) +
+    sel('stat', 'Stat', Object.keys(R.HEATS).map(function (k) { return [k, R.HEATS[k].label]; }), ST.stat) +
+    sel('spec', 'Spectrum', [['rainbow', 'Rainbow'], ['bwr', 'Blue to red']], ST.spec) +
+    sel('persp', 'Perspective', [['pitcher', 'Pitcher view'], ['catcher', 'Catcher view']], ST.persp) +
+    sel('last', 'Games', [[0, 'Whole season'], [3, 'Last 3'], [5, 'Last 5'], [8, 'Last 8'], [10, 'Last 10']], ST.last) +
+    sel('src', 'Data', [['all', 'TrackMan + charted'], ['tm', 'TrackMan'], ['chart', 'Charted']], ST.src) +
+    sel('sess', 'Sessions', [['g', 'Games only'], ['a', '+ bullpen / cage']], ST.sess) +
+    '<span style="flex:1"></span><button id="csv">Export CSV</button><button id="pr" class="pri">Print</button>';
+  ['team', 'who', 'split', 'gfx', 'stat', 'spec', 'persp', 'last', 'src', 'sess'].forEach(function (k) {
+    $('#' + k).onchange = function () { ST[k] = k === 'last' ? +this.value : this.value; if (k === 'team' || k === 'src' || k === 'sess') { ST.who = 'all'; bar(); } else draw(); };
+  });
+  SE.$$('.seg button').forEach(function (b) { b.onclick = function () { ST.role = b.dataset.r; ST.who = 'all'; bar(); }; });
+  $('#pr').onclick = function () { window.print(); }; $('#csv').onclick = exportCSV;
+  draw();
+}
+function splits(ps) {
+  var cmp = function (a, b) { return b.ps.length - a.ps.length; };
+  if (ST.split === 'count') return R.COUNTS.map(function (k) { return { label: k, ps: ps.filter(function (p) { return R.cn(p) === k; }) }; });
+  if (ST.split === 'group') return R.GROUPS.map(function (g) { return { label: g[0], ps: ps.filter(g[1]) }; });
+  var key = ST.split === 'type' ? function (p) { return p.type; } : ST.split === 'bside' ? function (p) { return String(p.bs || '?').toUpperCase()[0]; } : function (p) { return String(p.ph || '?').toUpperCase()[0]; };
+  var g = S.group(ps, key); return g.keys.map(function (k) { return { label: ST.split === 'type' ? k : (k === 'R' ? 'Right' : k === 'L' ? 'Left' : k), ps: g.map[k] }; }).sort(cmp).filter(function (x) { return x.ps.length >= 10; });
+}
+function tableRows(ps, sp) {
+  if (ST.split === 'count') return R.countRows(ps, true);
+  return [{ label: 'TOTAL', ps: ps, total: 1 }, { h: ST.split === 'group' ? 'COUNT GROUPS' : 'SPLIT' }].concat(sp);
+}
+function draw() {
+  V.spec = ST.spec; var s = subject(), sp = splits(s.ps), h = R.HEATS[ST.stat], who = ST.role === 'pit' ? 'pitcher' : 'batter';
+  var title = ST.stat === 'slg' || ST.stat === 'ba' ? h.label + (ST.role === 'pit' ? ' allowed' : '') : h.label, span = S.span(s.ps);
+  var out = '<div class="th" style="margin-bottom:6px"><b>' + esc(s.name) + '</b> <span class="sub">' + s.ps.length + ' pitches' + (span ? ' · ' + f.date(span[0]) + ' to ' + f.date(span[1]) : '') + ' · ' + title + ' by ' + ({ count: 'count', group: 'count group', type: 'pitch type', bside: 'batter side', phand: 'pitcher hand' })[ST.split] + '</span></div>';
+  if (!s.ps.length) { $('#sheet').innerHTML = '<div class="mempty">No pitches for this selection yet. Sync TrackMan on the Data page, or switch the data source.</div>'; return; }
+  if (ST.gfx !== 'none') {
+    var cell = function (x) {
+      var t = x.label.length > 26 ? x.label.replace(/ \(.*\)/, '') : x.label;
+      if (ST.gfx === 'zone' && R.cellMetric[ST.stat]) { var cm = R.cellMetric[ST.stat], loc = x.ps.filter(S.hasLoc); if (ST.persp === 'catcher') loc = loc.map(function (p) { return Object.assign({}, p, { px: -p.px }); }); return V.zone5(S.cellStats(loc, cm.fn, 1), { title: t, fmt: cm.fmt, lo: cm.lo, hi: cm.hi, invert: cm.invert }); }
+      return R.heatStat(x.ps, ST.stat, t, ST.persp);
+    };
+    out += '<div class="cgrid' + (ST.split !== 'count' && sp.length <= 3 ? ' c3' : '') + '">' + sp.map(function (x) { return '<div>' + cell(x) + '</div>'; }).join('') + '</div>';
+  }
+  out += R.splitTable(tableRows(s.ps, sp), s.c);
+  out += '<div class="sub" style="margin-top:6px">Each split uses the pitches thrown in that situation: P = pitches, PA = plate appearances that ended there. Heat maps need 12+ located pitches; red is high for ' + h.label + (h.density ? '' : ' (' + (h.lo != null ? h.lo : '') + ' to ' + (h.hi != null ? h.hi : '') + ')') + '.</div>';
+  $('#sheet').innerHTML = out;
+}
+function exportCSV() {
+  var s = subject(), rows = tableRows(s.ps, splits(s.ps)).filter(function (r) { return !r.h; }), cols = R.CCOLS, lo = {}; var strip = function (v) { return String(v).replace(/<[^>]+>/g, ''); };
+  var lines = [['Split'].concat(cols.map(function (c) { return c[1]; })).join(',')];
+  rows.forEach(function (r) { var l = S.batLine(r.ps, lo); lines.push(['"' + r.label.replace(/"/g, '""') + '"'].concat(cols.map(function (c) { return strip(c[2](l)); })).join(',')); });
+  var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/csv' })); a.download = (s.name + '_' + ST.split + '.csv').replace(/[^\w.\-]+/g, '_'); a.click();
+}
+</script></body></html>

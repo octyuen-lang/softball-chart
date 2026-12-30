@@ -2,7 +2,7 @@
    Loaded by every page except chart.html. Wraps the page's existing content, so older pages keep working. */
 (function () {
   var SECTIONS = [
-    { id: 'season', label: 'Season 2027', pages: [['index.html', 'Dashboard', 'grid'], ['players.html', 'Players', 'users'], ['scout.html', 'Scouting reports', 'doc'], ['models.html', 'Models', 'bars'], ['manage.html', 'Data', 'db']] },
+    { id: 'season', label: 'Season 2027', pages: [['index.html', 'Dashboard', 'grid'], ['schedule.html', 'Schedule', 'doc'], ['players.html', 'Players', 'users'], ['splits.html', 'Count explorer', 'bars'], ['roster.html', 'Roster', 'users'], ['leaders.html', 'Leaderboards', 'bars'], ['scout.html', 'Scouting reports', 'doc'], ['models.html', 'Models', 'bars'], ['manage.html', 'Data', 'db']] },
     { id: 'fall', label: 'Fall 2026', pages: [['fall.html', 'Overview', 'cal'], ['stats.html', 'Fall data', 'bars'], ['rapsodo.html', 'Rapsodo', 'dot'], ['lab.html', 'Analytics lab', 'flask']] },
     { id: 'chart', label: 'Chart', pages: [['chart.html', 'Chart a game', 'pen'], ['bullpen.html', 'Bullpen', 'pen']] }
   ];
@@ -74,8 +74,19 @@
       var tb = document.createElement('div'); tb.className = 'sb-topbar';
       var titles = { index: 'Dashboard', players: 'Players', scout: 'Scouting reports', models: 'Models', manage: 'Data' };
       tb.innerHTML = '<div class="sb-tl"><h1>' + (titles[cur] || (page ? page[1] : '')) + '</h1><small>' + active.label + '</small></div><label class="sb-sr"><span class="sb-sr-l" style="position:absolute;left:-9999px">Search players</span>' + svg('search', 16) + '<input type="search" id="gsearch" placeholder="Search players"></label>' +
-        '<a class="sb-primary" href="scout.html">' + svg('plus', 16) + 'New scouting report</a>';
+        '<button class="sb-ic sb-sync" id="sbsync" title="Sync new files from the TrackMan pool" style="width:auto;padding:0 12px;gap:6px;font:inherit;font-size:13px;font-weight:600">' + svg('db', 16) + '<span>Sync TrackMan</span></button>' + '<a class="sb-primary" href="scout.html">' + svg('plus', 16) + 'New scouting report</a>';
       content.insertBefore(tb, content.firstChild);
+      var sy = tb.querySelector('#sbsync'), sl = sy.querySelector('span');
+      var stamp = function () { var d = window.SE && SE.lastSync && SE.lastSync(); sy.title = d ? 'Last sync ' + d.toLocaleString() : 'Sync new files from the TrackMan pool'; };
+      sy.onclick = function () {
+        if (window.__syncing) return; if (!window.SE || !SE.syncTM) return; window.__syncing = true; sy.disabled = true; sl.textContent = 'Syncing…';
+        SE.syncTM({ progress: function (m) { sl.textContent = m; } }).then(function (r) {
+          sl.textContent = r.saved ? r.saved + ' new file' + (r.saved > 1 ? 's' : '') : 'Up to date'; if (SE.toast) SE.toast(r.saved ? 'Saved ' + r.saved + ' new TrackMan file(s)' + (r.left ? '. Press again for ' + r.left + ' more.' : '') : 'No new files in the pool (' + r.total + ' checked)');
+          if (r.saved) setTimeout(function () { location.reload(); }, 900); else setTimeout(function () { sl.textContent = 'Sync TrackMan'; }, 3000);
+        }).catch(function (e) { sl.textContent = 'Sync TrackMan'; if (SE.toast) SE.toast(e && e.message === 'NEED_PASS' ? 'Enter the passcode first' : (e.message || 'Sync failed')); })
+          .then(function () { window.__syncing = false; sy.disabled = false; stamp(); });
+      };
+      stamp(); try { if (localStorage.getItem('se.demo') === '1') sy.style.display = 'none'; } catch (e) {}
       var gs = tb.querySelector('#gsearch'); gs.onkeydown = function (e) { if (e.key === 'Enter' && gs.value.trim()) location.href = 'players.html?q=' + encodeURIComponent(gs.value.trim()); };
     }
     document.getElementById('menubtn').onclick = function () { side.classList.toggle('open'); };

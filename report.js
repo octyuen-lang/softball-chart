@@ -7,8 +7,9 @@
 
   R.teams = function (pitches) { var m = {}; pitches.forEach(function (p) { [p.pt, p.bt].forEach(function (t) { if (t && !SE.isOurs(t)) m[t] = (m[t] || 0) + 1; }); }); return Object.keys(m).sort(function (a, b) { return m[b] - m[a]; }); };
   R.context = function (data, opp, opts) {
-    opts = opts || {}; var from = opts.from || '', to = opts.to || '9999', pp = data.pitches.filter(function (p) { return p.date >= from && p.date <= to; });
+    opts = opts || {}; var from = opts.from || '', to = opts.to || '9999', src = opts.src || 'all', pp = data.pitches.filter(function (p) { return p.date >= from && p.date <= to && (src === 'all' || p.src === src); });
     var team = opp ? tn(opp) : null, models = opts.models || {};
+    if (team && +opts.last) { var gm = {}, gl = []; pp.forEach(function (p) { if (tn(p.pt) === team || tn(p.bt) === team) { var k = p.gid || p.date; if (gm[k] == null) { gm[k] = p.date || ''; gl.push(k); } } }); gl.sort(function (a, b) { return gm[a] < gm[b] ? -1 : gm[a] > gm[b] ? 1 : (a < b ? -1 : 1); }); var keep = {}; gl.slice(-opts.last).forEach(function (k) { keep[k] = 1; }); pp = pp.filter(function (p) { return keep[p.gid || p.date]; }); }
     var xs = Object.keys(models).map(function (k) { return models[k]; });
     var pick = function (t) { return xs.filter(function (m) { return m.target === t && m.input !== 'loc'; })[0]; };
     return {
@@ -109,6 +110,86 @@
     return '<div class="atk"><div class="th"><b>' + esc(sub.name) + '</b> <span class="hd">(' + hand(sub.hand) + ')</span> <span class="sub">' + ps.length + ' located pitches</span></div><div class="atkg">' + a.map(function (x) { return '<div class="rb-v">' + x + '</div>'; }).join('') + '</div></div>';
   };
 
+  /* ---------- optimal pitch mix card ---------- */
+  R.mix = function (p, o) {
+    o = o || {}; var ps = p.ps; if (o.vs && o.vs !== 'all') ps = ps.filter(function (x) { return String(x.bs).toUpperCase()[0] === o.vs; });
+    var slots = S.pitchMix(ps, { tau: +o.tau || .03 }); if (!slots.length) return '';
+    var types = []; slots.forEach(function (s) { s.types.forEach(function (t) { if (types.indexOf(t.type) < 0) types.push(t.type); }); });
+    var short = function (t) { return ({ Riseball: 'Rise', DropBall: 'Drop', Changeup: 'Change', Curveball: 'Curve', Screwball: 'Screw', Fastball: 'Fast' })[t] || t; };
+    var h = '<div class="mixcard"><div class="th"><b>' + esc(p.name) + '</b> <span class="hd">(' + hand(p.hand) + ')</span> <span class="sub">' + ps.length + ' pitches' + (o.vs && o.vs !== 'all' ? ' vs ' + o.vs + 'HH' : '') + '</span></div>' +
+      '<table class="rt mixt"><thead><tr><th>Count</th><th>n</th>' + types.map(function (t) { return '<th>' + esc(short(t)) + '</th>'; }).join('') + '<th>Gain /100</th></tr></thead><tbody>';
+    slots.forEach(function (s) {
+      var m = {}; s.types.forEach(function (t) { m[t.type] = t; });
+      h += '<tr><th>' + esc(s.slot) + '</th><td>' + s.n + '</td>' + types.map(function (t) {
+        var x = m[t]; if (!x) return '<td class="mut">–</td>'; var d = x.opt - x.act, cls = d > .05 ? 'up' : d < -.05 ? 'dn' : '';
+        return '<td class="' + cls + '">' + Math.round(x.act * 100) + '% → <b>' + Math.round(x.opt * 100) + '%</b>' + (cls === 'up' ? ' ▲' : cls === 'dn' ? ' ▼' : '') + '</td>'; }).join('') + '<td>' + (s.gain >= 0.05 ? '+' : '') + (Math.abs(s.gain) < 0.05 ? '0.0' : s.gain.toFixed(1)) + '</td></tr>';
+    });
+    return h + '</tbody></table></div>';
+  };
+
+
+  /* ---------- count-by-count scouting (heat map per count + split table), after the TruMedia Count split ---------- */
+  R.COUNTS = ['0-0', '1-0', '2-0', '3-0', '0-1', '1-1', '2-1', '3-1', '0-2', '1-2', '2-2', '3-2'];
+  var cn = function (p) { return p.b + '-' + p.s; }, inC = function (a) { return function (p) { return a.indexOf(cn(p)) >= 0; }; };
+  var HC = ['1-0', '2-0', '3-0', '2-1', '3-1'], PC = ['0-1', '0-2', '1-2'], EC = ['0-0', '1-1', '2-2'];
+  R.cn = cn;
+  R.GROUPS = [
+    ['Hitter counts (' + HC.join(', ') + ')', inC(HC)], ['Pitcher counts (' + PC.join(', ') + ')', inC(PC)], ['Even counts (' + EC.join(', ') + ')', inC(EC)],
+    ['0 strikes', function (p) { return p.s === 0; }], ['1 strike', function (p) { return p.s === 1; }], ['2 strikes', function (p) { return p.s === 2; }],
+    ['0 balls', function (p) { return p.b === 0; }], ['1 ball', function (p) { return p.b === 1; }], ['2 balls', function (p) { return p.b === 2; }], ['3 balls', function (p) { return p.b === 3; }],
+    ['2 strikes, not full', function (p) { return p.s === 2 && p.b < 3; }], ['Less than 2 strikes', function (p) { return p.s < 2; }]
+  ];
+  var TBV = { '1B': 1, '2B': 2, '3B': 3, HR: 4 };
+  var abOf = function (p) { if (!S.paEnd(p)) return 0; var o = S.outcome(p); return o && o !== 'BB' && o !== 'HBP' && o !== 'SAC' ? 1 : 0; };
+  R.HEATS = {
+    slg: { label: 'SLG', lo: .2, hi: .9, fmt: f.r3, num: function (p) { return TBV[S.outcome(p)] || 0; }, den: abOf, pm: 6 },
+    ba: { label: 'BA', lo: .1, hi: .5, fmt: f.r3, num: function (p) { return TBV[S.outcome(p)] ? 1 : 0; }, den: abOf, pm: 6 },
+    miss: { label: 'Miss%', lo: 0, hi: .5, num: function (p) { return S.whiff(p) ? 1 : 0; }, den: function (p) { return S.swing(p) ? 1 : 0; }, pm: 5 },
+    chase: { label: 'Chase%', lo: 0, hi: .5, num: function (p) { return S.swing(p) ? 1 : 0; }, den: function (p) { return S.inZone(p) ? 0 : 1; }, pm: 5 },
+    swing: { label: 'Swing%', lo: 0, hi: 1, num: function (p) { return S.swing(p) ? 1 : 0; }, den: function () { return 1; }, pm: 5 },
+    loc: { label: 'Pitch frequency', density: true, num: function () { return 1; }, den: function () { return 1; }, pm: 0.0001 }
+  };
+  // one heat map; persp 'pitcher' (default, as the pitcher sees it) or 'catcher' mirrors the plate
+  R.heatStat = function (ps, kind, title, persp) {
+    var h = R.HEATS[kind] || R.HEATS.slg, loc = ps.filter(S.hasLoc);
+    if (loc.length < (h.density ? 8 : 12)) return V.heatEmpty(title + (ps.length ? ' (n=' + ps.length + ')' : ''));
+    if (persp === 'catcher') loc = loc.map(function (p) { return Object.assign({}, p, { px: -p.px }); });
+    return V.heat(S.heatGrid(loc, h.num, h.den, { pm: h.pm, bw: loc.length < 40 ? .4 : .32 }), { title: title, lo: h.lo, hi: h.hi, fmt: h.fmt, density: h.density, n: ps.length });
+  };
+  var CCOL = [['P', 'P', function (l) { return l.n; }], ['PA', 'PA', function (l) { return l.PA; }], ['AB', 'AB', function (l) { return l.AB; }], ['H', 'H', function (l) { return l.H; }], ['1B', '1B', function (l) { return l.H - l['2B'] - l['3B'] - l.HR; }], ['2B', '2B', function (l) { return l['2B']; }], ['3B', '3B', function (l) { return l['3B']; }], ['HR', 'HR', function (l) { return l.HR; }],
+    ['BB', 'BB', function (l) { return l.BB; }], ['K', 'K', function (l) { return l.K; }], ['HBP', 'HBP', function (l) { return l.HBP; }], ['BA', 'BA', function (l) { return f.r3(l.BA); }], ['OBP', 'OBP', function (l) { return f.r3(l.OBP); }], ['SLG', 'SLG', function (l) { return f.r3(l.SLG); }], ['OPS', 'OPS', function (l) { return f.r3(l.OPS); }],
+    ['Swing%', 'Swing%', function (l) { return f.p(l.swp, 0); }], ['Miss%', 'Miss%', function (l) { return f.p(l.miss, 0); }], ['Chase%', 'Chase%', function (l) { return f.p(l.chase, 0); }]];
+  R.CCOLS = CCOL;
+  // rows: [{h:'heading'} | {label, ps}]; returns table html
+  R.splitTable = function (rows, ctx, o) {
+    o = o || {}; var cols = o.cols || CCOL, lo = ctx ? lineOpt(ctx) : {};
+    var h = '<table class="rt ctab"><thead><tr><th>Split</th>' + cols.map(function (c) { return '<th>' + c[1] + '</th>'; }).join('') + '</tr></thead><tbody>';
+    rows.forEach(function (r) {
+      if (r.h) { h += '<tr class="chd"><th colspan="' + (cols.length + 1) + '">' + esc(r.h) + '</th></tr>'; return; }
+      var l = S.batLine(r.ps, lo); h += '<tr' + (r.total ? ' class="ctot"' : '') + '><th>' + esc(r.label) + '</th>' + cols.map(function (c) { return '<td>' + c[2](l) + '</td>'; }).join('') + '</tr>';
+    });
+    return h + '</tbody></table>';
+  };
+  R.countRows = function (ps, full) {
+    var rows = [{ label: 'TOTAL', ps: ps, total: 1 }, { h: 'COUNT' }];
+    R.GROUPS.forEach(function (g) { rows.push({ label: g[0], ps: ps.filter(g[1]) }); });
+    if (full) { rows.push({ h: 'EACH COUNT' }); R.COUNTS.forEach(function (c) { rows.push({ label: c, ps: ps.filter(function (p) { return cn(p) === c; }) }); }); }
+    return rows;
+  };
+  // the 12-count heat map grid: balls across (0-3), strikes down (0-2)
+  R.countMaps = function (ps, kind, persp, mode) {
+    if (mode === '4 groups' || ((!mode || mode === 'auto') && ps.length < 150)) {
+      var G4 = [['Hitter counts', inC(HC)], ['Even counts', inC(EC)], ['Pitcher counts', inC(PC)], ['Two strikes', function (p) { return p.s === 2; }]];
+      return '<div class="cgrid">' + G4.map(function (g) { return '<div>' + R.heatStat(ps.filter(g[1]), kind, g[0], persp) + '</div>'; }).join('') + '</div>';
+    }
+    return '<div class="cgrid">' + R.COUNTS.map(function (c) { return '<div>' + R.heatStat(ps.filter(function (p) { return cn(p) === c; }), kind, c, persp) + '</div>'; }).join('') + '</div>';
+  };
+  R.countBlock = function (sub, ctx, o, who) {
+    var kind = o.stat || 'slg', st = R.HEATS[kind].label + ((kind === 'slg' || kind === 'ba') && who === 'pitcher' ? ' allowed' : '');
+    return '<div class="cblock"><div class="th"><b>' + esc(sub.name) + '</b> <span class="hd">(' + hand(sub.hand) + ')</span> <span class="sub">' + sub.n + ' pitches · ' + st + ' by count</span></div>' +
+      R.countMaps(sub.ps, kind, o.persp, o.maps) + (o.table === false ? '' : R.splitTable(R.countRows(sub.ps, !!o.full), ctx)) + '</div>';
+  };
+
   /* ---------- the module registry ---------- */
   var HANDSEL = { k: 'hand', label: 'Hand', type: 'select', choices: ['all', 'R', 'L'], def: 'all' };
   var TOP = function (d) { return { k: 'top', label: 'How many', type: 'number', def: d }; };
@@ -147,10 +228,14 @@
       rows.sort(function (a, b) { return (b.l.xSLG || 0) - (a.l.xSLG || 0); });
       return '<table class="rt lineup"><thead><tr><th>Hitter</th><th>BIP</th><th>Avg EV</th><th>SLG</th><th>xSLG (on BIP, per base)</th>' + (ctx.xba ? '<th>BA</th><th>xBA</th>' : '') + '</tr></thead><tbody>' + rows.map(function (x) {
         return '<tr><th>' + esc(x.r.name) + '</th><td>' + x.l.bip + '</td><td>' + f.n(x.l.ev, 1) + '</td><td>' + f.r3(x.l.SLG) + '</td><td>' + f.r3(x.l.xSLG == null ? null : x.l.xSLG / 4) + '</td>' + (ctx.xba ? '<td>' + f.r3(x.l.BA) + '</td><td>' + f.r3(x.l.xBA) + '</td>' : '') + '</tr>'; }).join('') + '</tbody></table><div class="sub">xSLG here is expected total bases ÷ 4 on balls in play, so it reads like a rate; compare players with the same BIP counts.</div>'; } },
+    counts: { label: 'Count-by-count', desc: 'A heat map for each of the 12 counts plus a split table (hitter counts, pitcher counts, strikes, balls). Pick a stat and whether to study their hitters or their pitchers.', opts: [{ k: 'who', label: 'Study their', type: 'select', choices: ['batter', 'pitcher'], def: 'batter' }, { k: 'stat', label: 'Heat map stat', type: 'select', choices: ['slg', 'ba', 'miss', 'chase', 'swing', 'loc'], def: 'slg' }, { k: 'persp', label: 'Perspective', type: 'select', choices: ['pitcher', 'catcher'], def: 'pitcher' }, { k: 'maps', label: 'Heat maps', type: 'select', choices: ['auto', '12 counts', '4 groups'], def: 'auto' }, TOP(3), MINN(40), HANDSEL, { k: 'full', label: 'Add a row for each of the 12 counts', type: 'check', def: false }, NAMES], render: function (ctx, o) {
+      var list = o.who === 'pitcher' ? R.pitchers(ctx) : R.batters(ctx), rows = pickSubjects(list, o); return rows.map(function (r) { return R.countBlock(r, ctx, o, o.who === 'pitcher' ? 'pitcher' : 'batter'); }).join('') || empty('Not enough pitches yet for count-by-count maps.'); } },
     notes: { label: 'Notes', desc: 'Free text for coaching notes, signs, tendencies seen on video.', opts: [{ k: 'heading', label: 'Heading', type: 'text', def: 'Notes' }, { k: 'text', label: 'Text', type: 'area', def: '' }], render: function (ctx, o) {
       return '<div class="mnotes"><h4>' + esc(o.heading || 'Notes') + '</h4><div class="ntext">' + (esc(o.text || '').replace(/\n/g, '<br>') || '<span class="mut">(empty)</span>') + '</div></div>'; } },
-    mix: { label: 'Optimal pitch mix (coming)', desc: 'Reserved for the optimal pitch mix model we will build together.', opts: [], render: function () { return empty('Optimal pitch mix model: not built yet. This slot will hold it.'); } }
+    mix: { label: 'Optimal pitch mix', desc: 'For each pitcher: how often each pitch is thrown by count, next to the usage that would have worked best (run values, shrunk toward the pitcher’s average).', opts: [TOP(4), MINN(80), { k: 'vs', label: 'Versus batter side', type: 'select', choices: ['all', 'R', 'L'], def: 'all' }, { k: 'tau', label: 'Aggressiveness (lower = bolder shift)', type: 'number', def: 0.03 }, NAMES], render: function (ctx, o) {
+      var rows = pickSubjects(R.pitchers(ctx), o), out = rows.map(function (p) { return R.mix(p, o); }).join(''); return (out ? out + '<div class="sub">' + R.mixNote + '</div>' : '') || empty('No pitcher has enough pitches yet for a pitch-mix recommendation.'); } }
   };
+  R.mixNote = 'Actual usage → suggested usage. ▲ throw more, ▼ throw less (5+ points). Gain = estimated runs saved per 100 pitches if usage matched the suggestion. Built from standard run values; shrunk toward each pitcher’s average, so small samples move little. A guide for planning, not a rule.';
   R.defaultOpts = function (id) { var o = {}; (R.MODULES[id].opts || []).forEach(function (d) { o[d.k] = d.def; }); return o; };
   R.render = function (cfgList, ctx) {
     return cfgList.filter(function (m) { return m.on !== false && R.MODULES[m.id]; }).map(function (m, i) {
@@ -160,8 +245,8 @@
     }).join('');
   };
   R.TEMPLATES = {
-    offense: { name: 'Offense prep (their pitchers)', mods: [{ id: 'title', opts: { sub: 'Offense prep: their pitching staff' } }, { id: 'snapshot' }, { id: 'pitchers', opts: { top: 4 } }, { id: 'tendencies', pb: true, opts: { top: 4 } }, { id: 'attack', pb: true, opts: { who: 'pitcher', top: 4 } }, { id: 'notes', opts: { heading: 'Game plan notes' } }] },
-    defense: { name: 'Pitching & defense prep (their hitters)', mods: [{ id: 'title', opts: { sub: 'Pitching and defense prep: their lineup' } }, { id: 'snapshot' }, { id: 'lineup' }, { id: 'batters', opts: { top: 9 } }, { id: 'alignment', pb: true, opts: { top: 6 } }, { id: 'attack', pb: true, opts: { who: 'batter', top: 6 } }, { id: 'model' }, { id: 'mix' }, { id: 'notes', opts: { heading: 'Pitching plan notes' } }] },
-    full: { name: 'Full series report', mods: [{ id: 'title' }, { id: 'snapshot' }, { id: 'lineup' }, { id: 'batters', pb: true, opts: { top: 9 } }, { id: 'pitchers', pb: true }, { id: 'tendencies', pb: true }, { id: 'alignment', pb: true }, { id: 'attack', pb: true }, { id: 'model' }, { id: 'notes' }] }
+    offense: { name: 'Offense prep (their pitchers)', mods: [{ id: 'title', opts: { sub: 'Offense prep: their pitching staff' } }, { id: 'snapshot' }, { id: 'pitchers', opts: { top: 4 } }, { id: 'tendencies', pb: true, opts: { top: 4 } }, { id: 'mix', pb: true, opts: { top: 4 } }, { id: 'counts', pb: true, opts: { who: 'pitcher', top: 3 } }, { id: 'attack', pb: true, opts: { who: 'pitcher', top: 4 } }, { id: 'notes', opts: { heading: 'Game plan notes' } }] },
+    defense: { name: 'Pitching & defense prep (their hitters)', mods: [{ id: 'title', opts: { sub: 'Pitching and defense prep: their lineup' } }, { id: 'snapshot' }, { id: 'lineup' }, { id: 'batters', opts: { top: 9 } }, { id: 'counts', pb: true, opts: { who: 'batter', top: 4 } }, { id: 'alignment', pb: true, opts: { top: 6 } }, { id: 'attack', pb: true, opts: { who: 'batter', top: 6 } }, { id: 'model' }, { id: 'mix' }, { id: 'notes', opts: { heading: 'Pitching plan notes' } }] },
+    full: { name: 'Full series report', mods: [{ id: 'title' }, { id: 'snapshot' }, { id: 'lineup' }, { id: 'batters', pb: true, opts: { top: 9 } }, { id: 'pitchers', pb: true }, { id: 'tendencies', pb: true }, { id: 'mix', pb: true }, { id: 'counts', pb: true }, { id: 'alignment', pb: true }, { id: 'attack', pb: true }, { id: 'model' }, { id: 'notes' }] }
   };
 })();

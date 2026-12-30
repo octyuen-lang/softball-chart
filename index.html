@@ -13,7 +13,7 @@
 <div class="tabs" id="tabs"></div>
 <div id="view"></div>
 </main>
-<script src="core.js"></script><script src="parse.js"></script><script src="stats.js"></script><script src="viz.js"></script><script src="ui.js"></script><script src="demo.js"></script>
+<script src="roster.js"></script><script src="core.js"></script><script src="parse.js"></script><script src="stats.js"></script><script src="viz.js"></script><script src="ui.js"></script><script src="demo.js"></script>
 <script>
 var D, F = { scope: 'season', opp: 'all', loc: 'all', minPA: 0 }, TAB = 'bat', S = SE.S, f = SE.fmt;
 SE.boot(function () { return SE.load().then(function (d) { D = d; build(); }); });
@@ -30,7 +30,7 @@ function build() {
     '<label>Min PA<input id="fm" type="number" min="0" value="' + F.minPA + '" style="width:80px"></label><span class="mut" style="margin-left:auto">' + D.games.length + ' box scores · ' + D.pitches.length + ' TrackMan pitches</span>';
   ['fs', 'fo', 'fl'].forEach(function (id) { SE.$('#' + id).onchange = function () { F.scope = SE.$('#fs').value; F.opp = SE.$('#fo').value; F.loc = SE.$('#fl').value; render(); }; });
   SE.$('#fm').oninput = function () { F.minPA = +this.value || 0; render(); };
-  var tabs = [['bat', 'Batting'], ['pit', 'Pitching'], ['tmb', 'TrackMan hitters'], ['tmp', 'TrackMan pitchers'], ['log', 'Game log']];
+  var tabs = [['bat', 'Batting'], ['pit', 'Pitching'], ['tmb', 'Pitch data: hitters'], ['tmp', 'Pitch data: pitchers'], ['log', 'Game log']];
   SE.$('#tabs').innerHTML = tabs.map(function (t) { return '<button data-t="' + t[0] + '" class="' + (t[0] === TAB ? 'on' : '') + '">' + t[1] + '</button>'; }).join('');
   SE.$$('#tabs button').forEach(function (b) { b.onclick = function () { TAB = b.dataset.t; SE.$$('#tabs button').forEach(function (x) { x.classList.toggle('on', x === b); }); render(); }; });
   render();
@@ -42,7 +42,7 @@ function tiles(gs) {
   var outs = sum(pt, 'outs'), er = sum(pt, 'er'), tm = D.pitches.filter(function (p) { return p.ours_b && (F.scope === 'all' || SE.inSeason(p.date)); }), tl = S.batLine(tm);
   var t = function (k, v, s) { return '<div class="tile"><span>' + k + '</span><b>' + v + '</b>' + (s ? '<br><i>' + s + '</i>' : '') + '</div>'; };
   SE.$('#tiles').innerHTML = t('Record', w + '-' + l, gs.length ? (rs / gs.length).toFixed(1) + ' RS/G · ' + (ra / gs.length).toFixed(1) + ' RA/G' : 'no games') + t('Team AVG', f.r3(T.avg)) + t('OBP', f.r3(T.obp)) + t('SLG', f.r3(T.slg)) + t('OPS', f.r3(T.ops)) + t('Team ERA', outs ? (er * 7 / (outs / 3)).toFixed(2) : '–') +
-    t('Miss%', f.p(tl.miss, 1), 'TrackMan, our hitters') + t('Chase%', f.p(tl.chase, 1), 'TrackMan') + t('Avg EV', f.n(tl.ev, 1), 'TrackMan') + t('Hard-hit%', f.p(tl.hhp, 0), '≥ ' + SE.cfg.hardHit + ' mph');
+    t('Miss%', f.p(tl.miss, 1), 'pitch data, our hitters') + t('Chase%', f.p(tl.chase, 1), 'TrackMan') + t('Avg EV', f.n(tl.ev, 1), 'TrackMan') + t('Hard-hit%', f.p(tl.hhp, 0), '≥ ' + SE.cfg.hardHit + ' mph');
 }
 function render() {
   var gs = games(); tiles(gs);

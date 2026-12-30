@@ -130,7 +130,7 @@ th{background:color-mix(in srgb,var(--pri) 10%,var(--panel));color:var(--ink)}
 dialog{border-top:4px solid var(--acc)}
 .pv{display:inline-block;font-size:10px;font-weight:700;letter-spacing:.06em;background:#FDB515;color:#003262;border-radius:4px;padding:1px 6px;vertical-align:1px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 </style>
-</head><body>
+<link rel="stylesheet" href="theme.css"><script src="theme.js"></script></head><body>
 <header><b><a href="index.html" title="Home"><img id="logo" src="logo.jpg" alt="Cal Softball"></a></b><a href="index.html" style="color:#fff;font-weight:600;text-decoration:none;padding:8px 10px;border-radius:6px">Season</a><a href="fall.html" style="color:#fff;font-weight:600;text-decoration:none;padding:8px 10px;border-radius:6px">Fall 2026</a>
 <button data-a="undo" id="undo">Undo</button><button data-a="dlg">Roster</button>
 <button data-a="view" data-v="live" id="nl">Live</button><button data-a="view" data-v="book" id="nb">Scorebook</button><button data-a="view" data-v="setup" id="ns">Setup</button>
@@ -171,6 +171,7 @@ dialog{border-top:4px solid var(--acc)}
 <dialog id="spray"><h3>Ball in play</h3><div class="sprow"><svg id="field" viewBox="0 0 400 400"></svg>
 <div><b>1. Tap where it landed</b><br><b>2. Hit type</b><div class="grid g2" id="hts" style="margin:6px 0 10px"></div><b>3. Result</b><div class="grid g2" id="rss" style="margin:6px 0"></div><div id="msg"></div><button class="b" data-a="cancelsp" style="width:100%">Cancel (undo this pitch)</button></div></div></dialog>
 
+<script src="roster.js"></script>
 <script>
 const $=s=>document.querySelector(s),E=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const ls={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
@@ -179,7 +180,7 @@ const O={ball:'Ball',cs:'Called Strike',ss:'Swinging Strike',foul:'Foul',inplay:
 const STR=['cs','ss','foul','inplay'],HT=['Ground Ball','Fly Ball','Line Drive','Pop-up','Bunt'];
 const RS={single:'Single',double:'Double',triple:'Triple',hr:'Home Run',fc:"Fielder's Choice",out:'Out',err:'Error'};
 const CNTS=['0-0','0-1','0-2','1-0','1-1','1-2','2-0','2-1','2-2','3-0','3-1','3-2'];
-const CAL=['Ainsley Berlingeri', 'Alanna Clincy', 'Alyssa Herrera', 'Anaya Togia', 'Carly Raven', 'Charlotte White', 'Emalee Cargill', 'Emma Jackson', 'Emoni Lam Sam', 'Gator Robinson', 'Jayda Koontz', 'Kayla Lee', 'Kayli Counts', 'Kiki Mashhoud', 'Maalia Cherry', 'Maddie Rey', 'Malea Ricks', 'Megan Gregory', 'Mila Reddy', 'Mya McGowan', 'Olivia Pichardo', 'Rachel Del Busto', 'Sophia Everett', 'Xiomei Geluz'];
+const CAL=(window.ROSTER&&ROSTER.map(r=>r.name))||['Ainsley Berlingeri', 'Alanna Clincy', 'Alyssa Herrera', 'Anaya Togia', 'Carly Raven', 'Charlotte White', 'Emalee Cargill', 'Emma Jackson', 'Emoni Lam Sam', 'Gator Robinson', 'Jayda Koontz', 'Kayla Lee', 'Kayli Counts', 'Kiki Mashhoud', 'Maalia Cherry', 'Maddie Rey', 'Malea Ricks', 'Megan Gregory', 'Mila Reddy', 'Mya McGowan', 'Olivia Pichardo', 'Rachel Del Busto', 'Sophia Everett', 'Xiomei Geluz'];
 const rows=n=>Array.from({length:n},()=>({name:'',num:'',side:'R'}));
 const newId=()=>Math.random().toString(36).slice(2,8)+Date.now().toString(36);
 const blank=()=>({id:newId(),g:{home:'Home',away:'Away',date:new Date().toISOString().slice(0,16),venue:'',inn:7,type:'game'},L:{away:rows(9),home:rows(9)},P:{away:[{name:'',arm:'R'}],home:[{name:'',arm:'R'}]},cp:{away:0,home:0},bi:{away:0,home:0},inn:1,half:'top',outs:0,b:0,s:0,bases:[0,0,0],score:{away:0,home:0},pa:1,pitches:[],plays:[],runs:[]});

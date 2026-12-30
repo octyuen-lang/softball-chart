@@ -25,6 +25,9 @@
     infieldDepth: 95,       // ft; batted balls shorter than this count as infield in spray charts
     minHeat: 8,             // minimum pitches for a zone cell to be colored
     typeAlias: {},          // e.g. {"Rise":"Riseball"}
+    sessionKinds: ['game'], // which TrackMan session kinds count in stats and reports (game, bullpen, cage, practice)
+    autoSync: false,        // pull new TrackMan files automatically when the site opens (at most every 20 minutes)
+    useCharted: true,       // include games charted in the charting app as pitch data
     nameAlias: {}           // e.g. {"jane doe":"jane m doe"} maps a name variant to the one to use
   };
   SE.cfg = JSON.parse(JSON.stringify(SE.DEFAULTS));
@@ -103,7 +106,7 @@
   SE.DATA = null;
   SE.load = function (force) {
     if (SE.DATA && !force) return Promise.resolve(SE.DATA);
-    var out = { games: [], pitches: [], files: [] };
+    var out = { games: [], pitches: [], all: [], files: [], charted: 0, other: 0 };
     return SE.loadCfg().then(function () { return store.list('box'); }).then(function (bm) {
       return store.many('box', bm.map(function (m) { return m.id; }));
     }).then(function (bx) {
@@ -113,10 +116,42 @@
       out.files = tm.sort(function (a, b) { return String(a.date) < String(b.date) ? -1 : 1; });
       return store.many('tm', tm.map(function (m) { return m.id; }));
     }).then(function (files) {
-      files.forEach(function (f) { out.pitches = out.pitches.concat(SE.rowsToPitches(f.data, f.meta)); });
+      var kinds = SE.cfg.sessionKinds || ['game'];
+      files.forEach(function (f) { var a = SE.rowsToPitches(f.data, f.meta); a.forEach(function (p) { p.src = 'tm'; }); out.all = out.all.concat(a); var keep = a.filter(function (p) { return kinds.indexOf(p.kind) >= 0; }); out.other += a.length - keep.length; out.pitches = out.pitches.concat(keep); });
+      if (SE.demo || SE.cfg.useCharted === false) return null;
+      // our own charted games (live charting app) become pitch records too, so reports work without TrackMan
+      var pull = function (off) { return SE.call('/api/games?all=1&offset=' + off + '&limit=20').then(function (j) { var gs = j.games || []; gs.forEach(function (g) { var a = SE.chartToPitches(g); out.charted += a.length; out.pitches = out.pitches.concat(a); out.all = out.all.concat(a); }); return gs.length === 20 ? pull(off + 20) : null; }); };
+      return pull(0).catch(function (e) { if (e && e.message === 'NEED_PASS') throw e; out.chartErr = e.message; });
+    }).then(function () {
       SE.DATA = out; return out;
     });
   };
+
+  /* ---------- TrackMan pool sync (shared by the Data page, the top bar button and auto-sync) ---------- */
+  function slugT(s) { return String(s).toLowerCase().replace(/\.[a-z0-9]+$/, '').replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 70); }
+  SE.saveTMText = function (name, text, srcPath, kind) {
+    var r = SE.parseTM(text), idx = function (k) { return SE.TMKEYS.indexOf(k); }, team = function (k) { var c = {}; r.data.r.forEach(function (x) { var v = x[idx(k)]; if (v) c[v] = 1; }); return Object.keys(c); };
+    var d = r.dates[0] || '', first = r.data.r[0] || [], home = first[idx('home')] || '', away = first[idx('away')] || '';
+    if (!home || !away) { var ts = team('pt').concat(team('bt')).filter(function (v, i, a) { return a.indexOf(v) === i; }); away = away || ts[0] || ''; home = home || ts[1] || ''; }
+    var id = 'tm_' + (d || 'x') + '_' + slugT(srcPath || name);
+    return store.put('tm', { id: id, date: d, home: home, away: away, n: r.n, src: srcPath || name, kind: kind && kind !== 'auto' ? kind : SE.guessKind(r.data) }, r.data).then(function () { return { r: r, id: id }; });
+  };
+  SE.syncTM = function (opt) {
+    opt = opt || {}; var say = opt.progress || function () {};
+    if (SE.demo) return Promise.reject(new Error('Sync is off in demo mode.'));
+    return Promise.all([SE.call('/api/tmsync'), store.list('tm')]).then(function (r) {
+      var have = {}; r[1].forEach(function (m) { have[m.src] = 1; });
+      var files = (r[0].files || []).filter(function (x) { return !/positioning|ballpos|player_?pos/i.test(x.path); }), fresh = files.filter(function (x) { return !have[x.path]; });
+      var batch = fresh.slice(0, opt.max || 15), i = 0, res = { total: files.length, fresh: fresh.length, saved: 0, skipped: [], left: fresh.length - batch.length };
+      var next = function () {
+        if (i >= batch.length) return res;
+        var x = batch[i++]; say('Pulling ' + i + ' of ' + batch.length);
+        return SE.call('/api/tmsync?path=' + encodeURIComponent(x.path)).then(function (j) { return SE.saveTMText(x.path.split('/').pop(), j.text, x.path).then(function () { res.saved++; }, function (e) { res.skipped.push(x.path.split('/').pop() + ' (' + e.message + ')'); }); }).then(next);
+      };
+      return next();
+    }).then(function (res) { ls.set('se.lastSync', String(Date.now())); if (res.saved) SE.DATA = null; return res; });
+  };
+  SE.lastSync = function () { var t = +ls.get('se.lastSync') || 0; return t ? new Date(t) : null; };
 
   /* ---------- page boot: passcode gate + demo banner ---------- */
   SE.boot = function (run) {
@@ -141,7 +176,10 @@
     function start() {
       var go = function () {
         banner();
-        Promise.resolve().then(run).catch(function (e) {
+        Promise.resolve().then(run).then(function () {
+          var last = +ls.get('se.lastSync') || 0;
+          if (!SE.demo && SE.cfg && SE.cfg.autoSync && Date.now() - last > 20 * 60 * 1000 && !window.__syncing && SE.$('.sb-sync')) SE.$('.sb-sync').click();
+        }).catch(function (e) {
           if (e && e.message === 'NEED_PASS') { SE.pass = ''; local.dbpass = ''; ls.set('sbcfg', JSON.stringify(local)); gate('That passcode did not work. Try again.'); return; }
           var m = SE.$('main') || document.body; var p = document.createElement('div'); p.className = 'card err'; p.textContent = (e && e.message) || String(e); m.prepend(p); console.error(e);
         });

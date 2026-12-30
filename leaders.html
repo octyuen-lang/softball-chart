@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cal Softball · Leaderboards</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="icon" href="logo.jpg"><link rel="stylesheet" href="app.css">
+</head><body>
+<header><img src="logo.jpg" alt=""><b>Cal Softball</b><nav class="hnav"></nav></header>
+<script src="nav.js"></script>
+<main>
+<div class="bar" id="bar"></div>
+<div class="sub" id="note" style="margin-bottom:8px"></div>
+<div id="tbl"></div>
+</main>
+<script src="roster.js"></script><script src="core.js"></script><script src="parse.js"></script><script src="stats.js"></script><script src="viz.js"></script><script src="report.js"></script><script src="ui.js"></script><script src="demo.js"></script>
+<script>
+var D, S = SE.S, f = SE.fmt, esc = SE.esc, $ = SE.$;
+var Q = { role: 'bat', team: 'all', src: 'all', from: '', to: '', last: 0, min: 15, side: 'all', model: true };
+var MODELS = {};
+SE.boot(function () {
+  return SE.load().then(function (d) { D = d; return SE.store.list('model'); }).then(function (m) { return SE.store.many('model', m.map(function (x) { return x.id; })); }).then(function (ms) {
+    ms.forEach(function (x) { MODELS[x.meta.id] = Object.assign({ name: x.meta.name }, x.data); });
+    var qq = new URLSearchParams(location.search); if (qq.get('role')) Q.role = qq.get('role'); bar();
+  });
+});
+function bar() {
+  var teams = SE.R.teams(D.pitches);
+  $('#bar').innerHTML = '<div class="seg"><button data-r="bat" class="' + (Q.role === 'bat' ? 'on' : '') + '">Hitters</button><button data-r="pit" class="' + (Q.role === 'pit' ? 'on' : '') + '">Pitchers</button></div>' +
+    '<label>Team<select id="team">' + SE.opts([['all', 'All teams'], ['ours', 'Cal']].concat(teams.map(function (t) { return [t, t]; })), Q.team) + '</select></label>' +
+    '<label>Source<select id="src">' + SE.opts([['all', 'TrackMan + charted'], ['tm', 'TrackMan only'], ['chart', 'Charted only']], Q.src) + '</select></label>' +
+    '<label>From<input type="date" id="from" value="' + Q.from + '"></label><label>To<input type="date" id="to" value="' + Q.to + '"></label>' +
+    '<label>Last N games<input type="number" id="last" min="0" value="' + Q.last + '" style="width:80px" title="0 = all"></label>' +
+    '<label>Min ' + (Q.role === 'bat' ? 'PA' : 'batters faced') + '<input type="number" id="min" min="0" value="' + Q.min + '" style="width:80px"></label>' +
+    '<label>' + (Q.role === 'bat' ? 'Batter side' : 'Pitcher hand') + '<select id="side">' + SE.opts([['all', 'All'], ['R', 'Right'], ['L', 'Left']], Q.side) + '</select></label>';
+  SE.$$('.seg button').forEach(function (b) { b.onclick = function () { Q.role = b.dataset.r; bar(); }; });
+  ['team', 'src', 'from', 'to', 'last', 'min', 'side'].forEach(function (k) { $('#' + k).onchange = function () { Q[k] = (k === 'last' || k === 'min') ? (+this.value || 0) : this.value; draw(); }; });
+  draw();
+}
+function xm(t) { var k = Object.keys(MODELS).filter(function (i) { return MODELS[i].target === t && MODELS[i].input !== 'loc'; })[0]; return k ? MODELS[k] : null; }
+function draw() {
+  var bat = Q.role === 'bat', ps = D.pitches.filter(function (p) {
+    return (Q.src === 'all' || p.src === Q.src) && (!Q.from || p.date >= Q.from) && (!Q.to || p.date <= Q.to) &&
+      (Q.team === 'all' || (Q.team === 'ours' ? (bat ? p.ours_b : p.ours_p) : String(bat ? p.bt : p.pt).toLowerCase() === Q.team.toLowerCase())) &&
+      (Q.side === 'all' || String(bat ? p.bs : p.ph).toUpperCase()[0] === Q.side);
+  });
+  var g = S.group(ps, function (p) { return (bat ? p.bk : p.pk) + '|' + (bat ? p.bt : p.pt); }), rows = [], lo = { xslg: xm('tb'), xba: xm('hit') };
+  g.keys.forEach(function (k) {
+    var a = g.map[k];
+    if (Q.last > 0) { var ids = {}; a.forEach(function (p) { ids[p.gid] = p.date; }); var keep = Object.keys(ids).sort(function (x, y) { return ids[y] < ids[x] ? -1 : 1; }).slice(0, Q.last); a = a.filter(function (p) { return keep.indexOf(p.gid) >= 0; }); }
+    var l = bat ? S.batLine(a, lo) : S.pitLine(a); if (bat && l.xSLG != null) l.xSLGn = l.xSLG / 4;
+    if (l.PA < Q.min) return;
+    l.name = SE.cleanName(bat ? a[0].bat : a[0].pit); l.team = bat ? a[0].bt : a[0].pt; l.n = a.length; l.games = Object.keys(S.group(a, function (p) { return p.gid; }).map).length; rows.push(l);
+  });
+  var P = function (v) { return f.p(v, 1); }, C = function (k, l, fm, o) { return Object.assign({ k: k, label: l, fmt: fm }, o || {}); }, T = function (k, inv, m) { return SE.tintFn(rows, k, m || 2, inv); };
+  var cols = bat ? [C('name', 'Player', null, { left: true }), C('team', 'Team', null, { left: true }), C('games', 'G'), C('n', 'Pitches'), C('PA', 'PA'), C('BA', 'BA', f.r3, { tint: T('BA') }), C('OBP', 'OBP', f.r3, { tint: T('OBP') }), C('SLG', 'SLG', f.r3, { tint: T('SLG') }), C('OPS', 'OPS', f.r3, { tint: T('OPS') }), C('Kp', 'K%', P, { tint: T('Kp', true) }), C('BBp', 'BB%', P, { tint: T('BBp') }), C('swp', 'Swing%', P), C('miss', 'Miss%', P, { tint: T('miss', true) }), C('chase', 'Chase%', P, { tint: T('chase', true) }), C('zmiss', 'Z-Miss%', P, { tint: T('zmiss', true) }), C('ev', 'Avg EV', function (v) { return f.n(v, 1); }), C('maxEv', 'Max EV', function (v) { return f.n(v, 1); }), C('hhp', 'Hard%', P, { tint: T('hhp') }), C('gbp', 'GB%', P)] :
+    [C('name', 'Pitcher', null, { left: true }), C('team', 'Team', null, { left: true }), C('games', 'G'), C('n', 'Pitches'), C('PA', 'BF'), C('velo', 'Velo', function (v) { return f.n(v, 1); }, { tint: T('velo') }), C('strike', 'Strike%', P), C('zone', 'Zone%', P), C('fps', 'FPS%', P, { tint: T('fps') }), C('miss', 'Miss%', P, { tint: T('miss') }), C('chase', 'Chase%', P, { tint: T('chase') }), C('csw', 'CSW%', P, { tint: T('csw') }), C('Kp', 'K%', P, { tint: T('Kp') }), C('BBp', 'BB%', P, { tint: T('BBp', true) }), C('BA', 'BA against', f.r3, { dir: 'asc', tint: T('BA', true) }), C('OPS', 'OPS against', f.r3, { dir: 'asc', tint: T('OPS', true) }), C('hhp', 'Hard% against', P, { dir: 'asc' })];
+  if (bat && lo.xslg) cols.push(C('xSLGn', 'xSLG', f.r3, { tint: T('xSLGn') }));
+  $('#note').textContent = rows.length + ' ' + (bat ? 'hitters' : 'pitchers') + '. Click a column to sort. Red = better for the hitter (or the pitcher on the pitching table). Exit-velocity columns are blank for charted games, which have no TrackMan readings.';
+  SE.table($('#tbl'), cols, rows, { sort: bat ? 'OPS' : 'n', empty: 'No players match these filters yet.' });
+}
+</script></body></html>

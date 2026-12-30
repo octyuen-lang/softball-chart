@@ -72,3 +72,14 @@ table.rt{border-collapse:collapse;width:100%;font-size:9px}.rt th,.rt td{padding
 .sheet input,.sheet select,.sheet button{color:#1B2533;background:#fff}
 input,select,textarea{color:var(--tx)}
 @media print{:root[data-theme=dark]{--bg:#fff}body{background:#fff!important}}
+/* pitch mix */
+.mixcard{margin-bottom:10px;break-inside:avoid}.mixt td{font-size:10.5px;white-space:nowrap}.mixt td.up{color:#0A7A3B}.mixt td.dn{color:#B42318}
+.sheet .mixt td.up{color:#0A7A3B}.sheet .mixt td.dn{color:#B42318}
+.fl2{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+/* count-by-count */
+.cgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:2px 4px;margin:4px 0 6px}.cgrid svg{width:100%;max-width:none;height:auto}
+.cblock{margin-bottom:12px;break-inside:avoid}
+.ctab{width:100%;font-size:9.5px}.ctab td,.ctab th{padding:2px 4px;white-space:nowrap}.ctab thead th{text-align:right}.ctab thead th:first-child,.ctab tbody th{text-align:left}
+.ctab .chd th{background:var(--hdr,#003262);color:#fff;font-size:9px;letter-spacing:.06em}.ctab .ctot th,.ctab .ctot td{font-weight:700;background:rgba(0,50,98,.06)}
+@media screen and (max-width:700px){.cgrid{grid-template-columns:repeat(2,1fr)}}
+.cgrid.c3{grid-template-columns:repeat(3,1fr)}

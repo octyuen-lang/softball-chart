@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cal Softball · Report pack</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="icon" href="logo.jpg"><link rel="stylesheet" href="app.css">
+<style>.cover{min-height:9in;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:6px}.cover img{width:110px}.cover h1{font-size:34px;margin:6px 0;color:#003262}.cover ol{text-align:left;margin-top:18px;font-size:14px}.rep{break-before:page}</style>
+</head><body>
+<header><img src="logo.jpg" alt=""><b>Cal Softball</b><nav class="hnav"></nav></header>
+<script src="nav.js"></script>
+<main>
+<div class="bar noprint" id="bar"></div>
+<div class="sheet" id="sheet"></div>
+</main>
+<script src="roster.js"></script><script src="core.js"></script><script src="parse.js"></script><script src="stats.js"></script><script src="viz.js"></script><script src="report.js"></script><script src="ui.js"></script><script src="demo.js"></script>
+<script>
+var R = SE.R, esc = SE.esc, $ = SE.$, D, MODELS = {}, PK;
+SE.boot(function () {
+  var id = new URLSearchParams(location.search).get('id');
+  return SE.load().then(function (d) { D = d; return Promise.all([SE.store.get('doc', id), SE.store.list('model').then(function (m) { return SE.store.many('model', m.map(function (x) { return x.id; })); })]); }).then(function (r) {
+    PK = r[0].data; r[1].forEach(function (x) { MODELS[x.meta.id] = Object.assign({ name: x.meta.name }, x.data); }); draw();
+  });
+});
+function draw() {
+  var c = R.context(D, PK.opp, { from: PK.from, to: PK.to, src: PK.src, models: MODELS, date: PK.date, last: PK.last }), h;
+  var span = PK.last ? 'Last ' + PK.last + ' games' : (PK.from || PK.to ? (PK.from || 'start') + ' to ' + (PK.to || 'now') : 'All games in the database');
+  h = '<div class="cover"><img src="logo.jpg" alt=""><div class="sub">California Softball</div><h1>' + esc(PK.opp) + '</h1><div class="sub">' + esc(PK.name || 'Report pack') + ' · ' + esc(PK.date || '') + '</div><div class="sub">' + esc(span) + '</div>' +
+    '<ol>' + PK.reports.map(function (r) { return '<li>' + esc(r.name) + '</li>'; }).join('') + '</ol></div>';
+  if (!c.bats.length && !c.pits.length) h += '<div class="mempty">No pitches found for “' + esc(PK.opp) + '” yet, so the reports below will be empty.</div>';
+  PK.reports.forEach(function (r) { h += '<div class="rep">' + R.render(r.mods, c) + '</div>'; });
+  $('#sheet').innerHTML = h;
+  $('#bar').innerHTML = '<span class="mut">' + esc(PK.name || 'Report pack') + ': ' + PK.reports.length + ' reports</span><span style="flex:1"></span><a href="scout.html?opp=' + encodeURIComponent(PK.opp) + '"><button>Edit in builder</button></a><button id="cp">Copy link</button><button class="pri" id="pr">Print / Save as PDF</button>';
+  $('#pr').onclick = function () { window.print(); };
+  $('#cp').onclick = function () { (navigator.clipboard ? navigator.clipboard.writeText(location.href) : Promise.reject()).then(function () { SE.toast('Link copied. Anyone with the passcode can open it.'); }, function () { SE.toast(location.href); }); };
+}
+</script></body></html>

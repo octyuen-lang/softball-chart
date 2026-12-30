@@ -4,7 +4,8 @@
   var lerp = function (a, b, t) { return a + (b - a) * t; };
   var rgb = function (c) { return 'rgb(' + Math.round(c[0]) + ',' + Math.round(c[1]) + ',' + Math.round(c[2]) + ')'; };
   var JET = [[0, [30, 60, 255]], [0.25, [0, 200, 255]], [0.5, [60, 220, 80]], [0.75, [255, 230, 0]], [1, [240, 30, 20]]];
-  V.jet = function (t) { t = Math.max(0, Math.min(1, t)); for (var i = 1; i < JET.length; i++) if (t <= JET[i][0]) { var a = JET[i - 1], b = JET[i], u = (t - a[0]) / (b[0] - a[0]); return rgb([lerp(a[1][0], b[1][0], u), lerp(a[1][1], b[1][1], u), lerp(a[1][2], b[1][2], u)]); } return rgb(JET[4][1]); };
+  V.spec = 'rainbow';
+  V.jet = function (t) { t = Math.max(0, Math.min(1, t)); if (V.spec === 'bwr') { var u = Math.abs(t - .5) * 2, c = t >= .5 ? [214, 56, 56] : [46, 110, 200]; return rgb([lerp(255, c[0], u), lerp(255, c[1], u), lerp(255, c[2], u)]); } for (var i = 1; i < JET.length; i++) if (t <= JET[i][0]) { var a = JET[i - 1], b = JET[i], u = (t - a[0]) / (b[0] - a[0]); return rgb([lerp(a[1][0], b[1][0], u), lerp(a[1][1], b[1][1], u), lerp(a[1][2], b[1][2], u)]); } return rgb(JET[4][1]); };
   // diverging blue-white-red for table cells. t in 0..1 (0.5 = average)
   V.div = function (t) { if (t == null || isNaN(t)) return ''; t = Math.max(0, Math.min(1, t)); var s = Math.abs(t - 0.5) * 2; return t >= 0.5 ? 'rgba(214,56,56,' + (0.12 + 0.6 * s).toFixed(2) + ')' : 'rgba(46,110,200,' + (0.12 + 0.6 * s).toFixed(2) + ')'; };
   V.tint = function (v, avg, spread, invert) { if (v == null || avg == null) return ''; var t = 0.5 + (v - avg) / (2 * spread); return V.div(invert ? 1 - t : t); };

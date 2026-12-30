@@ -10,10 +10,37 @@
     if (s.indexOf(',') > 0) { var p = s.split(','); s = (p.slice(1).join(' ').trim() + ' ' + p[0].trim()).trim(); }
     return s.replace(/\s+/g, ' ');
   };
-  SE.nameKey = function (s) {
+  /* Roster-aware matching: "J. Koontz", "Koontz, J." or just "Koontz" resolve to the roster's "Jayda Koontz" when it is unambiguous. */
+  var RIDX = null;
+  function rosterIndex() {
+    if (RIDX || !window.ROSTER) return RIDX;
+    RIDX = ROSTER.map(function (r) { var k = String(r.name).toLowerCase().replace(/[^a-z ]/g, '').replace(/\s+/g, ' ').trim(), t = k.split(' '); return { key: k, first: t[0], last: t.slice(1).join(' ') }; });
+    return RIDX;
+  }
+  function rosterKey(k) {
+    var ix = rosterIndex(); if (!ix || !k) return k;
+    for (var i = 0; i < ix.length; i++) if (ix[i].key === k) return k;
+    var t = k.split(' '), hit = [];
+    ix.forEach(function (r) {
+      if (t.length >= 2 && t[0].length === 1 && r.last === t.slice(1).join(' ') && r.first[0] === t[0]) hit.push(r);       // "j koontz"
+      else if (t.length >= 2 && t[t.length - 1].length === 1 && r.last === t.slice(0, -1).join(' ') && r.first[0] === t[t.length - 1]) hit.push(r); // "koontz j"
+      else if (k === r.last) hit.push(r);                                                                                   // "koontz"
+    });
+    return hit.length === 1 ? hit[0].key : k;
+  }
+  SE.nameKey = function (s, team) {
     var k = SE.cleanName(s).toLowerCase().replace(/[^a-z ]/g, '').replace(/\s+/g, ' ').trim();
-    var al = (SE.cfg && SE.cfg.nameAlias) || {}; return al[k] || k;
+    var al = (SE.cfg && SE.cfg.nameAlias) || {}; if (al[k]) return al[k];
+    if (team && !(SE.isOurs(team) || /\b(cal|california|berkeley)\b/i.test(team))) return k;   // never map an opponent onto our roster
+    return rosterKey(k);
   };
+  /* What kind of TrackMan session is this? game | bullpen | practice (guess from who is hitting and pitching) */
+  SE.guessKind = function (data) {
+    var h = data.h, ip = h.indexOf('pt'), ib = h.indexOf('bt'), ibat = h.indexOf('bat'), g = 0, n = 0, nb = 0;
+    data.r.forEach(function (r) { n++; var pt = String(r[ip] || ''), bt = String(r[ib] || ''); if (!r[ibat]) nb++; if (pt && bt && pt.toLowerCase() !== bt.toLowerCase()) g++; });
+    if (!n) return 'game'; if (g / n > .5) return 'game'; if (nb / n > .5) return 'bullpen'; return 'practice';
+  };
+  SE.KINDS = [['game', 'Game'], ['bullpen', 'Bullpen'], ['cage', 'Cage / batting practice'], ['practice', 'Practice / scrimmage']];
   SE.isOurs = function (team) {
     var t = String(team || '').trim().toLowerCase(); if (!t) return false;
     return ((SE.cfg && SE.cfg.ourTeam) || []).some(function (a) { return a.toLowerCase() === t; });
@@ -239,10 +266,36 @@
       p.type = SE.normType(p.type);
       if (cfg.flipX && p.px != null) p.px = -p.px;
       if (cfg.flipDir && p.dir != null) p.dir = -p.dir;
-      p.pk = SE.nameKey(p.pit); p.bk = SE.nameKey(p.bat);
-      p.ours_p = SE.isOurs(p.pt); p.ours_b = SE.isOurs(p.bt);
+      p.pk = SE.nameKey(p.pit, p.pt || 'Cal'); p.bk = SE.nameKey(p.bat, p.bt || 'Cal');
+      p.ours_p = SE.isOurs(p.pt); p.ours_b = SE.isOurs(p.bt); p.kind = (meta && meta.kind) || 'game';
       out.push(p);
     }
+    return out;
+  };
+  /* ---------- charted games (our own charting app) -> same pitch records as TrackMan ---------- */
+  var CRES = { 'Ball': 'BallCalled', 'Called Strike': 'StrikeCalled', 'Swinging Strike': 'StrikeSwinging', 'Foul': 'FoulBall', 'In Play': 'InPlay', 'HBP': 'HitByPitch', 'Pitchout': 'BallCalled' };
+  var CTYPE = { Rise: 'Riseball', Drop: 'DropBall', Curve: 'Curveball', Screw: 'Screwball', Changeup: 'Changeup', Offspeed: 'Changeup', Fastball: 'Fastball', Unknown: 'Other' };
+  var CHT = { 'Ground Ball': 3, 'Line Drive': 15, 'Fly Ball': 35, 'Pop Up': 60, 'Bunt': -5 };
+  SE.chartToPitches = function (g) {
+    var h = g.header, m = g.meta, ix = {}, out = [], cfg = SE.cfg || SE.DEFAULTS;
+    h.forEach(function (k, i) { ix[k] = i; });
+    var v = function (r, k) { return ix[k] == null ? '' : r[ix[k]]; }, n = function (r, k) { var x = v(r, k); return x === '' || x == null ? null : +x; };
+    var d = String(m.date || '').slice(0, 10), mm;
+    if ((mm = /^(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(String(m.date || '')))) d = mm[3] + '-' + ('0' + mm[1]).slice(-2) + '-' + ('0' + mm[2]).slice(-2);
+    g.rows.forEach(function (r) {
+      var cnt = String(v(r, 'Count')).split('-'), res = CRES[v(r, 'Pitch Result')]; if (!res || !v(r, 'Pitcher') || !v(r, 'Batter')) return;
+      var par = v(r, 'PA Result') || '', x = n(r, 'Zone X'), y = n(r, 'Zone Y'), sx = n(r, 'Spray X'), sy = n(r, 'Spray Y'), ht = v(r, 'Hit Type'), bats = v(r, 'Bats');
+      var p = { gid: 'c_' + m.id, src: 'chart', date: d, time: '', inn: +v(r, 'Inning') || null, tb: /top/i.test(v(r, 'Half')) ? 'Top' : 'Bottom', pa: +v(r, 'PA') || null, pn: +v(r, 'Pitch#') || null, b: +cnt[0], s: +cnt[1], o: n(r, 'Outs'),
+        pit: v(r, 'Pitcher'), pt: v(r, 'Pitcher Team'), ph: v(r, 'Throws'), bat: v(r, 'Batter'), bt: v(r, 'Batting Team'), bs: /^(S|Slapper)$/.test(bats) ? 'Left' : (bats === 'L' ? 'Left' : 'Right'),
+        call: res, kb: par === 'K' ? 'Strikeout' : par === 'BB' ? 'Walk' : 'Undefined', type: CTYPE[v(r, 'Pitch Type')] || SE.normType(v(r, 'Pitch Type')),
+        res: !par || par === 'K' || par === 'BB' || par === 'HBP' ? 'Undefined' : par === 'Home Run' ? 'HomeRun' : par === 'Out' ? 'Out' : par === "Fielder's Choice" ? 'FieldersChoice' : par,
+        spd: n(r, 'Velo'), px: x == null ? null : (x - 150) / 108, py: y == null ? null : 3.5 - (y - 60) / 105, ev: null, la: CHT[ht] == null ? null : CHT[ht], dir: null, dist: null };
+      if (sx != null && sy != null && res === 'InPlay') { var dx = sx - 200, dy = 370 - sy; p.dist = Math.min(260, Math.sqrt(dx * dx + dy * dy) / 1.25); p.dir = Math.atan2(dx, dy) * 180 / Math.PI; }
+      if (cfg.flipX && p.px != null) p.px = -p.px; if (cfg.flipDir && p.dir != null) p.dir = -p.dir;
+      p.pk = SE.nameKey(p.pit, p.pt || 'Cal'); p.bk = SE.nameKey(p.bat, p.bt || 'Cal'); p.kind = 'game';
+      p.ours_p = /\b(cal|california|berkeley)\b/i.test(p.pt) || SE.isOurs(p.pt); p.ours_b = /\b(cal|california|berkeley)\b/i.test(p.bt) || SE.isOurs(p.bt);
+      out.push(p);
+    });
     return out;
   };
 })();

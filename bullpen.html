@@ -35,7 +35,7 @@ svg{display:block;width:100%;max-width:340px;margin:auto;touch-action:manipulati
 #sync{font-size:12.5px;font-weight:600;display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:10px}#sync input{min-height:34px}
 .zd{cursor:pointer}.vg{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:4px}.vg button{min-height:44px;font-size:16px;padding:0}
 @media print{header,.tabs,.noprint,button,#sync{display:none!important}body{background:#fff}main{padding:0}.card{box-shadow:none;break-inside:avoid}@page{margin:10mm}}
-</style></head><body>
+</style><link rel="stylesheet" href="theme.css"><script src="theme.js"></script></head><body>
 <header><a href="index.html"><img src="logo.jpg" alt="Cal Softball"></a><b>Bullpen</b>
 <nav class="hnav"></nav><button id="pr">Print / PDF</button></header>
 <script src="nav.js"></script>
@@ -44,13 +44,14 @@ svg{display:block;width:100%;max-width:340px;margin:auto;touch-action:manipulati
 <div class="tabs"><button data-tab="chart">Chart a bullpen</button><button data-tab="rev">Review</button></div>
 <div id="view"></div>
 </main>
+<script src="roster.js"></script>
 <script>
 const $=s=>document.querySelector(s),E=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const ls={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
 let cfg={};try{cfg=JSON.parse(ls.get('sbcfg')||'{}')}catch(e){}
 let PASS=cfg.dbpass||'';
 const T=['Rise','Drop','Curve','Screw','Changeup','Offspeed','Fastball'],TC={Rise:'#2563EB',Drop:'#DC2626',Curve:'#16A34A',Screw:'#9333EA',Changeup:'#F59E0B',Offspeed:'#0891B2',Fastball:'#111827'},col=t=>TC[t]||'#6B7280';
-const CAL=['Ainsley Berlingeri', 'Alanna Clincy', 'Alyssa Herrera', 'Anaya Togia', 'Carly Raven', 'Charlotte White', 'Emalee Cargill', 'Emma Jackson', 'Emoni Lam Sam', 'Gator Robinson', 'Jayda Koontz', 'Kayla Lee', 'Kayli Counts', 'Kiki Mashhoud', 'Maalia Cherry', 'Maddie Rey', 'Malea Ricks', 'Megan Gregory', 'Mila Reddy', 'Mya McGowan', 'Olivia Pichardo', 'Rachel Del Busto', 'Sophia Everett', 'Xiomei Geluz'];
+const CAL=(window.ROSTER&&ROSTER.map(r=>r.name))||['Ainsley Berlingeri', 'Alanna Clincy', 'Alyssa Herrera', 'Anaya Togia', 'Carly Raven', 'Charlotte White', 'Emalee Cargill', 'Emma Jackson', 'Emoni Lam Sam', 'Gator Robinson', 'Jayda Koontz', 'Kayla Lee', 'Kayli Counts', 'Kiki Mashhoud', 'Maalia Cherry', 'Maddie Rey', 'Malea Ricks', 'Megan Gregory', 'Mila Reddy', 'Mya McGowan', 'Olivia Pichardo', 'Rachel Del Busto', 'Sophia Everett', 'Xiomei Geluz'];
 const roster=()=>{try{const r=JSON.parse(ls.get('sbroster')||'null');if(Array.isArray(r)&&r.length)return r}catch(e){}return CAL};
 const BH=['Pitch#','Time','Type','Velo','Intended','X','Y','Actual'];
 /* ---------- the six regions (catcher's-view coordinates, 300 x 330; the strike zone is x 60-240, y 60-270; regions add ~30 units of shadow all around) ----------

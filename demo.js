@@ -71,6 +71,9 @@
       var cb = fin(lines.cal), ob = fin(lines.opp);
       box.push({ meta: { id: gid, date: date, opp: opp.name, home: home, result: lines.cal.runs > lines.opp.runs ? 'W' : 'L', rs: lines.cal.runs, ra: lines.opp.runs }, data: { date: date, opp: opp.name, home: home, rs: lines.cal.runs, ra: lines.opp.runs, result: lines.cal.runs > lines.opp.runs ? 'W' : 'L', h: lines.cal.h, oppH: lines.opp.h, e: 0, bat: cb.bat, pit: cb.pit, obat: ob.bat, opit: ob.pit} });
     });
+    var lastF = tm[tm.length - 1], hh = SE.TMKEYS, ipt = hh.indexOf('pt'), ibt = hh.indexOf('bt'), ibat = hh.indexOf('bat'), idt = hh.indexOf('date');
+    var bp = lastF.data.r.filter(function (r) { return r[ipt] === cal.code; }).slice(0, 70).map(function (r) { r = r.slice(); r[idt] = '2027-02-16'; r[ibt] = ''; r[ibat] = ''; return r; });
+    tm.push({ meta: { id: 'bp_20270216', date: '2027-02-16', home: cal.code, away: '', n: bp.length, src: 'demo', kind: 'bullpen' }, data: { h: SE.TMKEYS, r: bp } });
     SE.setDemoData(box, tm);
   };
 })();

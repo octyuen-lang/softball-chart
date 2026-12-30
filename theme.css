@@ -1,0 +1,25 @@
+/* Site-wide Teamworks-style theme for the older pages (Fall data, Rapsodo, Lab, Bullpen, Chart): white surfaces, light-gray cards, thin borders, blue + gold accents, dark mode. */
+:root{--bg:#FFFFFF;--p:#FFFFFF;--panel:#FFFFFF;--tx:#0F172A;--mut:#475569;--ln:#E2E8F0;--line:#E2E8F0;--cardbg:#F8F9FA}
+body{background:var(--bg);color:var(--tx)}
+.card,.tile,.kpi,.box{background:var(--cardbg);border-color:var(--ln);border-radius:12px;box-shadow:none}
+table th{letter-spacing:.03em}
+:root[data-theme=dark]{--bg:#0B1220;--p:#111A2B;--panel:#111A2B;--ink:#6BA6E8;--tx:#E8EDF5;--mut:#A3B1C6;--ln:#243247;--line:#243247;--cardbg:#111A2B;--bad:#FF8A8A;--good:#6FD39A;color-scheme:dark}
+:root[data-theme=dark] body{background:var(--bg);color:var(--tx)}
+:root[data-theme=dark] input,:root[data-theme=dark] select,:root[data-theme=dark] textarea,:root[data-theme=dark] button:not(.go):not(.on):not(.pri){background:#0B1220;color:var(--tx);border-color:var(--ln)}
+:root[data-theme=dark] button.on{background:#1D4F91;color:#fff;border-color:#1D4F91}
+:root[data-theme=dark] header button{background:transparent;color:#fff}
+:root[data-theme=dark] table{color:var(--tx)}
+:root[data-theme=dark] th,:root[data-theme=dark] td{border-color:var(--ln)}
+:root[data-theme=dark] thead th,:root[data-theme=dark] th{background-color:#16233A;color:#C9D6EA}
+:root[data-theme=dark] tr:hover td{background-color:#16233A}
+:root[data-theme=dark] .card h3,:root[data-theme=dark] h2,:root[data-theme=dark] h3{color:#8FBBF2}
+:root[data-theme=dark] .mut,:root[data-theme=dark] small{color:var(--mut)}
+:root[data-theme=dark] svg text{fill:#CBD5E1}
+:root[data-theme=dark] svg .zin{fill:#16233A}:root[data-theme=dark] svg .zout{fill:#0F1A2D}
+@media print{
+ :root[data-theme=dark]{--bg:#fff;--p:#fff;--panel:#fff;--tx:#0F172A;--mut:#475569;--ln:#E2E8F0;--cardbg:#fff;--ink:#003262}
+ :root[data-theme=dark] body{background:#fff;color:#0F172A}
+ :root[data-theme=dark] input,:root[data-theme=dark] select,:root[data-theme=dark] button{background:#fff;color:#0F172A}
+ :root[data-theme=dark] thead th,:root[data-theme=dark] th{background-color:#F0F3F7;color:#3A475A}
+ :root[data-theme=dark] svg text{fill:#0F172A}
+}

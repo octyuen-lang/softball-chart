@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cal Softball · Roster</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="icon" href="logo.jpg"><link rel="stylesheet" href="app.css">
+<style>.fl{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}.fl button{padding:5px 12px;border-radius:99px;border:1px solid var(--ln);background:var(--card);color:var(--tx);cursor:pointer;font:inherit;font-size:12px}.fl button.on{background:var(--brand);color:#fff;border-color:var(--brand)}
+td a{color:var(--brand);font-weight:600;text-decoration:none}.num{font-weight:700;color:var(--brand)}</style>
+</head><body>
+<header><img src="logo.jpg" alt=""><b>Cal Softball</b><nav class="hnav"></nav></header>
+<script src="nav.js"></script>
+<main>
+<div class="fl" id="fl"></div>
+<div class="card" style="padding:0;overflow:auto"><table id="t" style="width:100%"></table></div>
+<div class="sub" style="margin-top:8px">Bats/throws are blank until entered in <code>roster.js</code> (R, L or S). The name links open the player's stats page. The roster also feeds the name pickers in the charting app and Bullpen.</div>
+</main>
+<script src="roster.js"></script>
+<script>
+var F='All',G={All:function(){return 1},Pitchers:function(r){return/HP$/.test(r.pos)},Catchers:function(r){return r.pos==='C'},Infield:function(r){return/INF|1B/.test(r.pos)},Outfield:function(r){return/OF/.test(r.pos)}};
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function draw(){
+ document.getElementById('fl').innerHTML=Object.keys(G).map(function(k){var n=ROSTER.filter(G[k]).length;return '<button class="'+(F===k?'on':'')+'" data-f="'+k+'">'+k+' ('+n+')</button>'}).join('');
+ var h='<thead><tr><th>#</th><th>Name</th><th>Pos</th><th>Yr</th><th>B/T</th><th>Hometown</th><th>High school</th><th>Previous school</th></tr></thead><tbody>';
+ ROSTER.filter(G[F]).forEach(function(r){h+='<tr><td class="num">'+esc(r.num)+'</td><td><a href="players.html?q='+encodeURIComponent(r.name)+'">'+esc(r.name)+'</a></td><td>'+esc(r.pos)+'</td><td>'+esc(r.yr)+'</td><td>'+(esc(r.bats||'–')+'/'+esc(r.throws||'–'))+'</td><td>'+esc(r.home)+'</td><td>'+esc(r.hs)+'</td><td>'+esc(r.prev)+'</td></tr>'});
+ document.getElementById('t').innerHTML=h+'</tbody>';
+ [].forEach.call(document.querySelectorAll('[data-f]'),function(b){b.onclick=function(){F=b.dataset.f;draw()}});
+}
+draw();
+</script></body></html>

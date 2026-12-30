@@ -11,9 +11,9 @@
 <div class="bar" id="bar"></div>
 <div class="sheet wide" id="sheet"></div>
 </main>
-<script src="core.js"></script><script src="parse.js"></script><script src="stats.js"></script><script src="viz.js"></script><script src="report.js"></script><script src="ui.js"></script><script src="demo.js"></script>
+<script src="roster.js"></script><script src="core.js"></script><script src="parse.js"></script><script src="stats.js"></script><script src="viz.js"></script><script src="report.js"></script><script src="ui.js"></script><script src="demo.js"></script>
 <script>
-var D, S = SE.S, R = SE.R, f = SE.fmt, esc = SE.esc, $ = SE.$, ST = { team: 'ours', role: 'bat', who: '', grid: 'slg', pt: 'all' }, MODELS = {};
+var D, S = SE.S, R = SE.R, f = SE.fmt, esc = SE.esc, $ = SE.$, ST = { team: 'ours', role: 'bat', who: '', grid: 'slg', pt: 'all', last: 0, all: false }, MODELS = {};
 SE.boot(function () {
   return SE.load().then(function (d) { D = d; return SE.store.list('model'); }).then(function (m) { return SE.store.many('model', m.map(function (x) { return x.id; })); }).then(function (ms) {
     ms.forEach(function (x) { MODELS[x.meta.id] = Object.assign({ name: x.meta.name }, x.data); });
@@ -25,7 +25,8 @@ function findQ(t) {
   var b = R.batters(c).filter(function (x) { return SE.nameKey(x.name).indexOf(t) >= 0; })[0], p = R.pitchers(c).filter(function (x) { return SE.nameKey(x.name).indexOf(t) >= 0; })[0];
   if (b) { ST.role = 'bat'; ST.who = b.key; } else if (p) { ST.role = 'pit'; ST.who = p.key; } else SE.toast('No player matching "' + t + '" in TrackMan data yet.');
 }
-function ctx() { var team = ST.team === 'ours' ? null : ST.team, c = R.context(D, team, { models: MODELS }); if (!team) { c.opp = 'Cal'; c.bats = D.pitches.filter(function (p) { return p.ours_b; }); c.pits = D.pitches.filter(function (p) { return p.ours_p; }); } return c; }
+function base() { return ST.all ? D.all : D.pitches; }
+function ctx() { var team = ST.team === 'ours' ? null : ST.team, c = R.context({ pitches: base(), games: D.games }, team, { models: MODELS }); if (!team) { c.opp = 'Cal'; c.bats = base().filter(function (p) { return p.ours_b; }); c.pits = base().filter(function (p) { return p.ours_p; }); } return c; }
 function bar() {
   var c = ctx(), list = ST.role === 'bat' ? R.batters(c) : R.pitchers(c); if (!list.some(function (x) { return x.key === ST.who; })) ST.who = list[0] ? list[0].key : '';
   var teams = R.teams(D.pitches);
@@ -33,24 +34,27 @@ function bar() {
     '<div class="seg"><button data-r="bat" class="' + (ST.role === 'bat' ? 'on' : '') + '">Hitters</button><button data-r="pit" class="' + (ST.role === 'pit' ? 'on' : '') + '">Pitchers</button></div>' +
     '<label>Player<select id="who">' + SE.opts(list.map(function (x) { return [x.key, x.name + ' (' + x.n + ' pitches)']; }), ST.who) + '</select></label>' +
     (ST.role === 'bat' ? '<label>Zone grid<select id="grid">' + SE.opts([['slg', 'SLG'], ['ba', 'BA'], ['miss', 'Miss%'], ['swing', 'Swing%']], ST.grid) + '</select></label>' : '') +
+    '<label>Games<select id="ln">' + SE.opts([[0, 'Whole season'], [3, 'Last 3'], [5, 'Last 5'], [8, 'Last 8'], [10, 'Last 10']], ST.last) + '</select></label><label>Sessions<select id="ss">' + SE.opts([['g', 'Games only'], ['a', 'Games + bullpen / cage']], ST.all ? 'a' : 'g') + '</select></label>' +
     '<label>Pitch hand / side<select id="hs">' + SE.opts([['all', 'All'], ['R', 'Right'], ['L', 'Left']], ST.hs || 'all') + '</select></label><span style="flex:1"></span><button id="pr">Print</button>';
   $('#team').onchange = function () { ST.team = this.value; bar(); }; $('#who').onchange = function () { ST.who = this.value; draw(); };
-  if ($('#grid')) $('#grid').onchange = function () { ST.grid = this.value; draw(); }; $('#hs').onchange = function () { ST.hs = this.value; draw(); }; $('#pr').onclick = function () { window.print(); };
+  if ($('#grid')) $('#grid').onchange = function () { ST.grid = this.value; draw(); }; $('#hs').onchange = function () { ST.hs = this.value; draw(); }; $('#ln').onchange = function () { ST.last = +this.value; draw(); }; $('#ss').onchange = function () { ST.all = this.value === 'a'; bar(); }; $('#pr').onclick = function () { window.print(); };
   SE.$$('.seg button').forEach(function (b) { b.onclick = function () { ST.role = b.dataset.r; bar(); }; });
   draw();
 }
 function draw() {
   var c = ctx(), list = ST.role === 'bat' ? R.batters(c) : R.pitchers(c), p = list.filter(function (x) { return x.key === ST.who; })[0], o = { grid: ST.grid, minType: 5 };
   if (!p) { $('#sheet').innerHTML = '<div class="mempty">No TrackMan data for this team yet.</div>'; return; }
+  var span = null; if (ST.last) { p = Object.assign({}, p, { ps: S.lastGames(p.ps, ST.last) }); p.n = p.ps.length; span = S.span(p.ps); }
   if (ST.hs && ST.hs !== 'all') { var side = ST.role === 'bat' ? 'ph' : 'bs'; p = Object.assign({}, p, { ps: p.ps.filter(function (x) { return String(x[side]).toUpperCase()[0] === ST.hs; }) }); p.n = p.ps.length; }
-  var h = ST.role === 'bat' ? R.batterRow(p, c, o) : R.pitcherCard(p, c, o);
+  var h = (span ? '<div class="sub" style="margin-bottom:6px">Last ' + ST.last + ' games: ' + f.date(span[0]) + ' to ' + f.date(span[1]) + ' · ' + p.n + ' pitches</div>' : '') + (ST.role === 'bat' ? R.batterRow(p, c, o) : R.pitcherCard(p, c, o));
   // season box line + game log from box scores (our players only)
   if (ST.team === 'ours') {
-    var key = SE.nameKey(p.name), bat = S.boxBat(D.games).filter(function (x) { return x.key === key; })[0], pit = S.boxPit(D.games).filter(function (x) { return x.key === key; })[0];
-    if (ST.role === 'bat' && bat) h += '<h3 class="mh">Season (box scores)</h3><div class="tiles2" style="grid-template-columns:1fr"><div class="tg2" style="grid-template-columns:repeat(8,1fr)">' + [['G', bat.G], ['AB', bat.ab], ['H', bat.h], ['AVG', f.r3(bat.avg)], ['OBP', f.r3(bat.obp)], ['SLG', f.r3(bat.slg)], ['HR', bat.hr], ['RBI', bat.rbi]].map(function (t) { return '<div class="t"><span>' + t[0] + '</span><b>' + t[1] + '</b></div>'; }).join('') + '</div></div>';
-    if (ST.role === 'pit' && pit) h += '<h3 class="mh">Season (box scores)</h3><div class="tiles2" style="grid-template-columns:1fr"><div class="tg2" style="grid-template-columns:repeat(8,1fr)">' + [['G', pit.G], ['IP', pit.ipTxt], ['ERA', f.n(pit.era, 2)], ['WHIP', f.n(pit.whip, 2)], ['SO', pit.so], ['BB', pit.bb], ['K/7', f.n(pit.k7, 1)], ['H', pit.h]].map(function (t) { return '<div class="t"><span>' + t[0] + '</span><b>' + t[1] + '</b></div>'; }).join('') + '</div></div>';
+    var key = SE.nameKey(p.name), gms = D.games; if (ST.last) gms = D.games.filter(function (g) { return (g.bat || []).concat(g.pit || []).some(function (x) { return SE.nameKey(x.name) === key; }); }).slice(-ST.last);
+    var bat = S.boxBat(gms).filter(function (x) { return x.key === key; })[0], pit = S.boxPit(gms).filter(function (x) { return x.key === key; })[0];
+    if (ST.role === 'bat' && bat) h += '<h3 class="mh">' + (ST.last ? 'Last ' + ST.last + ' games' : 'Season') + ' (box scores)</h3><div class="tiles2" style="grid-template-columns:1fr"><div class="tg2" style="grid-template-columns:repeat(8,1fr)">' + [['G', bat.G], ['AB', bat.ab], ['H', bat.h], ['AVG', f.r3(bat.avg)], ['OBP', f.r3(bat.obp)], ['SLG', f.r3(bat.slg)], ['HR', bat.hr], ['RBI', bat.rbi]].map(function (t) { return '<div class="t"><span>' + t[0] + '</span><b>' + t[1] + '</b></div>'; }).join('') + '</div></div>';
+    if (ST.role === 'pit' && pit) h += '<h3 class="mh">' + (ST.last ? 'Last ' + ST.last + ' games' : 'Season') + ' (box scores)</h3><div class="tiles2" style="grid-template-columns:1fr"><div class="tg2" style="grid-template-columns:repeat(8,1fr)">' + [['G', pit.G], ['IP', pit.ipTxt], ['ERA', f.n(pit.era, 2)], ['WHIP', f.n(pit.whip, 2)], ['SO', pit.so], ['BB', pit.bb], ['K/7', f.n(pit.k7, 1)], ['H', pit.h]].map(function (t) { return '<div class="t"><span>' + t[0] + '</span><b>' + t[1] + '</b></div>'; }).join('') + '</div></div>';
   }
-  if (ST.role === 'pit') h += '<h3 class="mh">Pitch-calling tendencies</h3>' + R.tendencies(p, c, { vs: 'all' });
+  if (ST.role === 'pit') h += '<h3 class="mh">Pitch-calling tendencies</h3>' + R.tendencies(p, c, { vs: 'all' }) + '<h3 class="mh">Optimal pitch mix</h3>' + (R.mix(p, {}) || '<div class="mempty">Not enough pitches yet.</div>') + '<div class="sub">' + R.mixNote + '</div>';
   $('#sheet').innerHTML = h;
 }
 </script></body></html>

@@ -21,7 +21,7 @@
     if (r === 'Error') return 'ERR'; if (/Sacrifice/i.test(r)) return 'SAC'; if (r === 'Strikeout') return 'K'; if (r === 'Walk') return 'BB';
     return 'OUT';
   };
-  S.bip = function (p) { return p.call === 'InPlay' && p.ev != null; };
+  S.bip = function (p) { return p.call === 'InPlay' && (p.ev != null || p.dist != null); };
   S.bbType = function (p) { if (p.la == null) return null; return p.la < 10 ? 'GB' : p.la < 25 ? 'LD' : p.la < 50 ? 'FB' : 'PU'; };
   S.mean = function (a) { a = a.filter(function (x) { return x != null && !isNaN(x); }); return a.length ? a.reduce(function (s, x) { return s + x; }, 0) / a.length : null; };
   S.rate = function (n, d) { return d ? n / d : null; };
@@ -39,7 +39,7 @@
         else { o.AB++; if (oc === 'K') o.K++; else if (HIT[p.res]) { o.H++; o.TB += HIT[p.res]; if (oc === '2B') o['2B']++; if (oc === '3B') o['3B']++; if (oc === 'HR') o.HR++; } }
       }
       if (S.bip(p)) {
-        o.bip++; o.evs.push(p.ev); if (p.la != null) o.las.push(p.la); if (p.ev >= SE.cfg.hardHit) o.hard++; if (S.bbType(p) === 'GB') o.gb++;
+        o.bip++; if (p.ev != null) { o.evs.push(p.ev); o.evn = (o.evn || 0) + 1; if (p.ev >= SE.cfg.hardHit) o.hard++; } if (p.la != null) o.las.push(p.la); if (S.bbType(p) === 'GB') o.gb++;
         if (opt.xslg) { var v = S.predict(opt.xslg, [p.ev, p.la]); if (v != null) { o.xtb += v; o.xn++; } }
         if (opt.xba) { var w = S.predict(opt.xba, [p.ev, p.la]); if (w != null) o.xh += w; }
       }
@@ -48,7 +48,7 @@
     o.OPS = o.OBP != null && o.SLG != null ? o.OBP + o.SLG : null;
     o.Kp = S.rate(o.K, o.PA); o.BBp = S.rate(o.BB, o.PA);
     o.miss = S.rate(o.wh, o.sw); o.chase = S.rate(o.ozsw, o.oz); o.zsw = S.rate(o.izsw, o.iz); o.zmiss = S.rate(o.izwh, o.izsw); o.swp = S.rate(o.sw, o.n);
-    o.gbp = S.rate(o.gb, o.bip); o.hhp = S.rate(o.hard, o.bip); o.ev = S.mean(o.evs); o.la = S.mean(o.las);
+    o.gbp = S.rate(o.gb, o.bip); o.hhp = S.rate(o.hard, o.evn || 0); o.ev = S.mean(o.evs); o.la = S.mean(o.las);
     o.maxEv = o.evs.length ? Math.max.apply(null, o.evs) : null;
     if (opt.xslg && o.xn) o.xSLG = o.xtb / o.xn;   // expected total bases per ball in play
     if (opt.xba && o.xn) o.xBA = o.xh / o.xn;
@@ -234,5 +234,51 @@
       var v = (sn2 + pm * prior) / (sd2 + pm); dmax = Math.max(dmax, sd2); row.push({ v: v, w: sd2 });
     } cells.push(row); }
     return { cells: cells, W: W, H: H, X0: X0, X1: X1, Y0: Y0, Y1: Y1, dmax: dmax, prior: prior, n: pts.length };
+  };
+
+  /* Keep only the pitches from the last n games (distinct game ids, by date) in the list. */
+  S.lastGames = function (ps, n) {
+    n = +n || 0; if (!n) return ps;
+    var seen = {}, gs = []; ps.forEach(function (p) { var k = p.gid || p.date; if (!seen[k]) { seen[k] = p.date || ''; gs.push(k); } });
+    gs.sort(function (a, b) { return seen[a] < seen[b] ? -1 : seen[a] > seen[b] ? 1 : (a < b ? -1 : 1); });
+    var keep = {}; gs.slice(-n).forEach(function (k) { keep[k] = 1; });
+    return ps.filter(function (p) { return keep[p.gid || p.date]; });
+  };
+  S.span = function (ps) { var d = ps.map(function (p) { return p.date; }).filter(Boolean).sort(); return d.length ? [d[0], d[d.length - 1]] : null; };
+
+  /* ---------- optimal pitch mix ----------
+     Each pitch gets a run value from the pitcher's side (runs saved). Standard-style linear weights, editable here.
+     For each slot (count situation, batter side) every pitch type's value is shrunk toward the pitcher's slot average
+     (so small samples do not run away), then a softmax turns values into a suggested usage with a floor so no pitch disappears. */
+  S.RV = { K: .30, BB: -.32, HBP: -.38, '1B': -.46, '2B': -.77, '3B': -1.05, HR: -1.40, OUT: .27, ERR: -.45, SAC: .10, ball: -.06, called: .07, whiff: .08, foul: .04, foul2: 0 };
+  S.pitchRV = function (p) {
+    var R = S.RV;
+    if (S.paEnd(p)) { var o = S.outcome(p); if (o && R[o] != null) return R[o]; }
+    if (p.call === 'StrikeSwinging') return R.whiff; if (p.call === 'StrikeCalled') return R.called;
+    if (/Foul/.test(p.call || '')) return p.s >= 2 ? R.foul2 : R.foul; if (BALL[p.call]) return R.ball; return 0;
+  };
+  S.slot = function (p) { return p.s >= 2 ? 'Two strikes' : p.b > p.s ? 'Behind' : p.b < p.s ? 'Ahead' : 'Even'; };
+  S.SLOTS = ['All counts', 'Ahead', 'Even', 'Behind', 'Two strikes'];
+  S.pitchMix = function (ps, o) {
+    o = o || {}; var k = o.k == null ? 20 : o.k, tau = o.tau || .03, floor = o.floor == null ? .05 : o.floor, minN = o.minN || 8, out = [];
+    var rows = ps.filter(function (p) { return p.type && p.type !== 'Other' && p.b != null && p.s != null; });
+    S.SLOTS.forEach(function (sl) {
+      var a = sl === 'All counts' ? rows : rows.filter(function (p) { return S.slot(p) === sl; });
+      if (a.length < minN * 2) return;
+      var vals = a.map(S.pitchRV), mu = vals.reduce(function (s, x) { return s + x; }, 0) / vals.length, g = S.group(a, function (p) { return p.type; }), types = [];
+      g.keys.forEach(function (t) {
+        var arr = g.map[t]; if (arr.length < minN) return; var m = arr.reduce(function (s, p) { return s + S.pitchRV(p); }, 0) / arr.length;
+        types.push({ type: t, n: arr.length, act: arr.length / a.length, raw: m, val: (arr.length * m + k * mu) / (arr.length + k) });
+      });
+      if (types.length < 2) return;
+      var tot = types.reduce(function (s, x) { return s + x.act; }, 0); types.forEach(function (x) { x.act /= tot; });
+      var mx = Math.max.apply(null, types.map(function (x) { return x.val; })), z = 0;
+      types.forEach(function (x) { x.w = Math.exp((x.val - mx) / tau); z += x.w; });
+      types.forEach(function (x) { x.opt = floor + (1 - floor * types.length) * (x.w / z); });
+      var gain = types.reduce(function (s, x) { return s + (x.opt - x.act) * x.val; }, 0) * 100;   // runs per 100 pitches
+      types.sort(function (a, b) { return b.act - a.act; });
+      out.push({ slot: sl, n: a.length, types: types, gain: gain });
+    });
+    return out;
   };
 })();
