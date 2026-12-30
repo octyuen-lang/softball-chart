@@ -17,9 +17,14 @@ var D, S = SE.S, R = SE.R, f = SE.fmt, esc = SE.esc, $ = SE.$, ST = { team: 'our
 SE.boot(function () {
   return SE.load().then(function (d) { D = d; return SE.store.list('model'); }).then(function (m) { return SE.store.many('model', m.map(function (x) { return x.id; })); }).then(function (ms) {
     ms.forEach(function (x) { MODELS[x.meta.id] = Object.assign({ name: x.meta.name }, x.data); });
-    var q = new URLSearchParams(location.search); if (q.get('team')) ST.team = q.get('team'); if (q.get('role')) ST.role = q.get('role'); if (q.get('who')) ST.who = q.get('who'); bar();
+    var q = new URLSearchParams(location.search); if (q.get('team')) ST.team = q.get('team'); if (q.get('role')) ST.role = q.get('role'); if (q.get('who')) ST.who = q.get('who'); if (q.get('q')) findQ(q.get('q')); bar();
   });
 });
+function findQ(t) {
+  t = SE.nameKey(t); var c = R.context(D, null, { models: MODELS }); c.bats = D.pitches.filter(function (p) { return p.ours_b; }); c.pits = D.pitches.filter(function (p) { return p.ours_p; });
+  var b = R.batters(c).filter(function (x) { return SE.nameKey(x.name).indexOf(t) >= 0; })[0], p = R.pitchers(c).filter(function (x) { return SE.nameKey(x.name).indexOf(t) >= 0; })[0];
+  if (b) { ST.role = 'bat'; ST.who = b.key; } else if (p) { ST.role = 'pit'; ST.who = p.key; } else SE.toast('No player matching "' + t + '" in TrackMan data yet.');
+}
 function ctx() { var team = ST.team === 'ours' ? null : ST.team, c = R.context(D, team, { models: MODELS }); if (!team) { c.opp = 'Cal'; c.bats = D.pitches.filter(function (p) { return p.ours_b; }); c.pits = D.pitches.filter(function (p) { return p.ours_p; }); } return c; }
 function bar() {
   var c = ctx(), list = ST.role === 'bat' ? R.batters(c) : R.pitchers(c); if (!list.some(function (x) { return x.key === ST.who; })) ST.who = list[0] ? list[0].key : '';

@@ -20,3 +20,6 @@ New, for the TrackMan sync button: TM_FTP_HOST, TM_FTP_USER, TM_FTP_PASS. Option
 5. Season > Scouting: pick opponent, pick a template, adjust sections, Save report, Print / Save as PDF.
 Fall 2026 keeps all fall data (games dated before 2027-01-01). Chart has the live charting app and bullpen.
 "Try with demo data" on the passcode screen shows everything with invented data; nothing is saved to your database.
+
+## Look and feel
+Every page except `chart.html` now loads `nav.js`, which adds the left sidebar, logo, and light/dark switch (saved per browser). Season pages also get the top bar with search and a "New scouting report" button. Scouting reports and printouts stay white in dark mode so PDFs print the same.
