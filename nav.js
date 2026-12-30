@@ -2,7 +2,7 @@
    Loaded by every page except chart.html. Wraps the page's existing content, so older pages keep working. */
 (function () {
   var SECTIONS = [
-    { id: 'season', label: 'Season 2027', pages: [['index.html', 'Dashboard', 'grid'], ['schedule.html', 'Schedule', 'doc'], ['players.html', 'Players', 'users'], ['splits.html', 'Count explorer', 'bars'], ['roster.html', 'Roster', 'users'], ['leaders.html', 'Leaderboards', 'bars'], ['scout.html', 'Scouting reports', 'doc'], ['models.html', 'Models', 'bars'], ['manage.html', 'Data', 'db']] },
+    { id: 'season', label: 'Season 2027', pages: [['index.html', 'Dashboard', 'grid'], ['schedule.html', 'Schedule', 'doc'], ['players.html', 'Players', 'users'], ['splits.html', 'Count explorer', 'bars'], ['roster.html', 'Roster', 'users'], ['leaders.html', 'Leaderboards', 'bars'], ['scout.html', 'Pre-game scouting', 'doc'], ['post.html', 'Post-game reports', 'doc'], ['models.html', 'Models', 'bars'], ['manage.html', 'Data', 'db']] },
     { id: 'fall', label: 'Fall 2026', pages: [['fall.html', 'Overview', 'cal'], ['stats.html', 'Fall data', 'bars'], ['rapsodo.html', 'Rapsodo', 'dot'], ['lab.html', 'Analytics lab', 'flask']] },
     { id: 'chart', label: 'Chart', pages: [['chart.html', 'Chart a game', 'pen'], ['bullpen.html', 'Bullpen', 'pen']] }
   ];
@@ -72,7 +72,7 @@
     body.insertBefore(shell, body.firstChild);
     if (isApp) {
       var tb = document.createElement('div'); tb.className = 'sb-topbar';
-      var titles = { index: 'Dashboard', players: 'Players', scout: 'Scouting reports', models: 'Models', manage: 'Data' };
+      var titles = { index: 'Dashboard', players: 'Players', scout: 'Pre-game scouting', post: 'Post-game reports', models: 'Models', manage: 'Data' };
       tb.innerHTML = '<div class="sb-tl"><h1>' + (titles[cur] || (page ? page[1] : '')) + '</h1><small>' + active.label + '</small></div><label class="sb-sr"><span class="sb-sr-l" style="position:absolute;left:-9999px">Search players</span>' + svg('search', 16) + '<input type="search" id="gsearch" placeholder="Search players"></label>' +
         '<button class="sb-ic sb-sync" id="sbsync" title="Sync new files from the TrackMan pool" style="width:auto;padding:0 12px;gap:6px;font:inherit;font-size:13px;font-weight:600">' + svg('db', 16) + '<span>Sync TrackMan</span></button>' + '<a class="sb-primary" href="scout.html">' + svg('plus', 16) + 'New scouting report</a>';
       content.insertBefore(tb, content.firstChild);

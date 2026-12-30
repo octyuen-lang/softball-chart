@@ -42,3 +42,10 @@ Every page except `chart.html` now loads `nav.js`, which adds the left sidebar, 
 - `splits.html` (Count explorer): split any hitter, pitcher or team by count, count group, pitch type, batter side or pitcher hand. Heat map / zone grid / table, stat, spectrum, perspective, last N games, CSV export. Modeled on the TruMedia Count split page.
 - Reports have a new "Count-by-count" section (12 count heat maps, or 4 grouped maps when a player has under 150 pitches, plus the split table). It is in the Full, Offense and Defense templates.
 - "Sync TrackMan" button in the top bar pulls new files from the FTP pool. Turn on auto-sync in Data > Settings to do it when the site opens (at most every 20 minutes).
+
+## Pre-game and post-game reports (new)
+- `scout.html` = Pre-game scouting, `post.html` = Post-game reports. Both use `builder.js`; post-game modules live in `postgame.js`.
+- Post-game sections: game header, team comparison (game replay), pitch usage by team, pitchers used, top exit velocities, batted-ball spray, box score lines, pitcher post-game cards, hitter post-game cards (every PA pitch by pitch). Templates: Full, Game replay, Pitching, Hitting, Opponent breakdown.
+- Both builders have Filters (batter side, pitcher hand, count, pitch result, zone, innings, velocity, pitch types) and Look and layout (accent, density, portrait or landscape).
+- New pre-game sections: Percentile snapshot and Pitch-type maps.
+- Plate plots follow Settings > flip PlateLocSide. If lefties and righties look mirrored on real TrackMan data, toggle it there.

@@ -6,8 +6,26 @@
   var tn = function (s) { return String(s || '').toLowerCase().replace(/[^a-z0-9]/g, ''); };
 
   R.teams = function (pitches) { var m = {}; pitches.forEach(function (p) { [p.pt, p.bt].forEach(function (t) { if (t && !SE.isOurs(t)) m[t] = (m[t] || 0) + 1; }); }); return Object.keys(m).sort(function (a, b) { return m[b] - m[a]; }); };
+  /* ---------- filters: batter side, pitcher hand, pitch types, count, inning, result, zone, velocity ---------- */
+  var S_ = SE.S;
+  R.CNTSETS = { all: null, first: function (p) { return p.b === 0 && p.s === 0; }, hitter: function (p) { return p.b > p.s; }, even: function (p) { return p.b === p.s; }, pitcher: function (p) { return p.s > p.b; }, two: function (p) { return p.s === 2; }, 'lt2': function (p) { return p.s < 2; }, full: function (p) { return p.b === 3 && p.s === 2; } };
+  R.RESSETS = { all: null, swing: function (p) { return S_.swing(p); }, whiff: function (p) { return S_.whiff(p); }, inplay: function (p) { return p.call === 'InPlay'; }, strike: function (p) { return p.call === 'StrikeCalled' || S_.swing(p); }, ball: function (p) { return /^Ball|IntentionalBall/.test(p.call || ''); }, paend: function (p) { return S_.paEnd(p); } };
+  R.hasFilters = function (F) { return !!F && ['bs', 'ph', 'cnt', 'res', 'zone'].some(function (k) { return F[k] && F[k] !== 'all'; }) || !!(F && ((F.types && F.types.length) || F.inn1 || F.inn2 || F.v1 || F.v2)); };
+  R.applyFilters = function (pp, F) {
+    if (!R.hasFilters(F)) return pp;
+    var side = function (v) { return String(v || '?').toUpperCase()[0]; }, cs = R.CNTSETS[F.cnt || 'all'], rs = R.RESSETS[F.res || 'all'];
+    return pp.filter(function (p) {
+      if (F.bs && F.bs !== 'all' && side(p.bs) !== F.bs) return false; if (F.ph && F.ph !== 'all' && side(p.ph) !== F.ph) return false;
+      if (F.types && F.types.length && F.types.indexOf(p.type) < 0) return false; if (cs && !cs(p)) return false; if (rs && !rs(p)) return false;
+      if (F.inn1 && !(p.inn >= +F.inn1)) return false; if (F.inn2 && !(p.inn <= +F.inn2)) return false;
+      if (F.v1 && !(p.spd >= +F.v1)) return false; if (F.v2 && !(p.spd <= +F.v2)) return false;
+      if (F.zone === 'in' && !(S_.hasLoc(p) && S_.inZone(p))) return false; if (F.zone === 'out' && !(S_.hasLoc(p) && !S_.inZone(p))) return false;
+      return true;
+    });
+  };
   R.context = function (data, opp, opts) {
     opts = opts || {}; var from = opts.from || '', to = opts.to || '9999', src = opts.src || 'all', pp = data.pitches.filter(function (p) { return p.date >= from && p.date <= to && (src === 'all' || p.src === src); });
+    pp = R.applyFilters(pp, opts.filters);
     var team = opp ? tn(opp) : null, models = opts.models || {};
     if (team && +opts.last) { var gm = {}, gl = []; pp.forEach(function (p) { if (tn(p.pt) === team || tn(p.bt) === team) { var k = p.gid || p.date; if (gm[k] == null) { gm[k] = p.date || ''; gl.push(k); } } }); gl.sort(function (a, b) { return gm[a] < gm[b] ? -1 : gm[a] > gm[b] ? 1 : (a < b ? -1 : 1); }); var keep = {}; gl.slice(-opts.last).forEach(function (k) { keep[k] = 1; }); pp = pp.filter(function (p) { return keep[p.gid || p.date]; }); }
     var xs = Object.keys(models).map(function (k) { return models[k]; });
@@ -190,6 +208,44 @@
       R.countMaps(sub.ps, kind, o.persp, o.maps) + (o.table === false ? '' : R.splitTable(R.countRows(sub.ps, !!o.full), ctx)) + '</div>';
   };
 
+
+  /* ---------- percentile snapshot (player snapshot with ranks) ---------- */
+  var popCache = null;
+  function population(ctx, role) {
+    var key = role + ctx.pitches.length; if (popCache && popCache.key === key) return popCache.rows;
+    var rows = (role === 'bat' ? byPlayer(ctx.pitches.filter(function (p) { return p.bk; }), 'bk') : byPlayer(ctx.pitches.filter(function (p) { return p.pk; }), 'pk')).filter(function (r) { return r.n >= 60; }).map(function (r) { return { key: r.key, l: S.batLine(r.ps, lineOpt(ctx)), pl: role === 'pit' ? S.pitLine(r.ps) : null }; });
+    popCache = { key: key, rows: rows }; return rows;
+  }
+  var PBAT = [['BA', function (l) { return l.BA; }, 0, f.r3], ['OBP', function (l) { return l.OBP; }, 0, f.r3], ['SLG', function (l) { return l.SLG; }, 0, f.r3], ['K%', function (l) { return l.Kp; }, 1, function (v) { return f.p(v, 0); }], ['BB%', function (l) { return l.BBp; }, 0, function (v) { return f.p(v, 0); }],
+    ['Chase%', function (l) { return l.chase; }, 1, function (v) { return f.p(v, 0); }], ['Miss%', function (l) { return l.miss; }, 1, function (v) { return f.p(v, 0); }], ['Avg EV', function (l) { return l.ev; }, 0, function (v) { return f.n(v, 1); }], ['Hard-hit%', function (l) { return l.hhp; }, 0, function (v) { return f.p(v, 0); }]];
+  var PPIT = [['K%', function (l, p) { return p.Kp; }, 0, function (v) { return f.p(v, 0); }], ['BB%', function (l, p) { return p.BBp; }, 1, function (v) { return f.p(v, 0); }], ['Miss%', function (l, p) { return p.miss; }, 0, function (v) { return f.p(v, 0); }], ['Strike%', function (l, p) { return p.strike; }, 0, function (v) { return f.p(v, 0); }], ['Zone%', function (l, p) { return p.zone; }, 0, function (v) { return f.p(v, 0); }],
+    ['Velo', function (l, p) { return p.velo; }, 0, function (v) { return f.n(v, 1); }], ['BA against', function (l) { return l.BA; }, 1, f.r3], ['OPS against', function (l) { return l.OPS; }, 1, f.r3]];
+  var pctCol = function (t) { return t >= .5 ? 'rgb(' + Math.round(lerpc(235, 205, (t - .5) * 2)) + ',' + Math.round(lerpc(235, 50, (t - .5) * 2)) + ',' + Math.round(lerpc(235, 50, (t - .5) * 2)) + ')' : 'rgb(' + Math.round(lerpc(235, 50, (.5 - t) * 2)) + ',' + Math.round(lerpc(235, 110, (.5 - t) * 2)) + ',' + Math.round(lerpc(235, 200, (.5 - t) * 2)) + ')'; };
+  var lerpc = function (a, b, t) { return a + (b - a) * t; };
+  R.percentCard = function (sub, ctx, role) {
+    var pop = population(ctx, role), specs = role === 'bat' ? PBAT : PPIT, l = S.batLine(sub.ps, lineOpt(ctx)), pl = role === 'pit' ? S.pitLine(sub.ps) : null;
+    var rows = specs.map(function (sp) {
+      var v = sp[1](l, pl); if (v == null || isNaN(v)) return '';
+      var vals = pop.map(function (r) { return sp[1](r.l, r.pl); }).filter(function (x) { return x != null && !isNaN(x); }); if (vals.length < 5) return '';
+      var below = vals.filter(function (x) { return x < v; }).length + vals.filter(function (x) { return x === v; }).length / 2, pct = below / vals.length; if (sp[2]) pct = 1 - pct;
+      var pc = Math.max(1, Math.min(99, Math.round(pct * 100)));
+      return '<div class="pcr"><span class="pcl">' + esc(sp[0]) + '</span><span class="pcb"><i style="width:' + pc + '%;background:' + pctCol(pc / 100) + '"></i><b style="left:' + pc + '%;background:' + pctCol(pc / 100) + '">' + pc + '</b></span><span class="pcv">' + sp[3](v) + '</span></div>';
+    }).join('');
+    return '<div class="pcard"><div class="th"><b>' + esc(sub.name) + '</b> <span class="hd">(' + hand(sub.hand) + ')</span> <span class="sub">' + sub.n + ' pitches · percentile vs all ' + (role === 'bat' ? 'hitters' : 'pitchers') + ' in the database (60+ pitches)</span></div>' + (rows || '<div class="mempty">Not enough players in the database to rank yet.</div>') + '</div>';
+  };
+  /* ---------- pitch-type grid: for each type, where it was thrown, swung at, missed and chased ---------- */
+  R.typeGrid = function (sub, o) {
+    var ps = sub.ps, g = S.group(ps, function (p) { return p.type; }), types = g.keys.filter(function (t) { return g.map[t].length >= (+o.minType || 8); }).sort(function (a, b) { return g.map[b].length - g.map[a].length; }).slice(0, +o.types || 4);
+    if (!types.length) return '';
+    var h = sub.hand && String(sub.hand).toUpperCase()[0], role = o.who, hh = role === 'batter' ? hand(sub.hand) : null;
+    var cols = role === 'batter' ? [['Location', function (a) { return a; }], ['Swings', S.swing], ['Misses', S.whiff], ['Chase', function (p) { return S.swing(p) && S.hasLoc(p) && !S.inZone(p); }]] : [['Location', function (a) { return a; }], ['Strikes', function (p) { return p.call === 'StrikeCalled' || S.swing(p); }], ['Misses', S.whiff], ['Balls in play', function (p) { return p.call === 'InPlay'; }]];
+    var out = '<div class="tgrid"><div class="th"><b>' + esc(sub.name) + '</b> <span class="hd">(' + hand(sub.hand) + ')</span> <span class="sub">' + sub.n + ' pitches by pitch type</span></div><div class="tgh">' + '<span></span>' + cols.map(function (c) { return '<b>' + c[0] + '</b>'; }).join('') + '</div>';
+    types.forEach(function (t) {
+      var a = g.map[t]; out += '<div class="tgr"><span class="tgn"><i style="background:' + V.tcol(t) + '"></i>' + esc(t) + '<small>' + a.length + '</small></span>' + cols.map(function (c, i) { return '<div>' + V.dots(i ? a.filter(c[1]) : a, { hand: hh === 'S' ? null : hh, legend: false, persp: o.persp }) + '</div>'; }).join('') + '</div>';
+    });
+    return out + '</div>';
+  };
+
   /* ---------- the module registry ---------- */
   var HANDSEL = { k: 'hand', label: 'Hand', type: 'select', choices: ['all', 'R', 'L'], def: 'all' };
   var TOP = function (d) { return { k: 'top', label: 'How many', type: 'number', def: d }; };
@@ -230,6 +286,10 @@
         return '<tr><th>' + esc(x.r.name) + '</th><td>' + x.l.bip + '</td><td>' + f.n(x.l.ev, 1) + '</td><td>' + f.r3(x.l.SLG) + '</td><td>' + f.r3(x.l.xSLG == null ? null : x.l.xSLG / 4) + '</td>' + (ctx.xba ? '<td>' + f.r3(x.l.BA) + '</td><td>' + f.r3(x.l.xBA) + '</td>' : '') + '</tr>'; }).join('') + '</tbody></table><div class="sub">xSLG here is expected total bases ÷ 4 on balls in play, so it reads like a rate; compare players with the same BIP counts.</div>'; } },
     counts: { label: 'Count-by-count', desc: 'A heat map for each of the 12 counts plus a split table (hitter counts, pitcher counts, strikes, balls). Pick a stat and whether to study their hitters or their pitchers.', opts: [{ k: 'who', label: 'Study their', type: 'select', choices: ['batter', 'pitcher'], def: 'batter' }, { k: 'stat', label: 'Heat map stat', type: 'select', choices: ['slg', 'ba', 'miss', 'chase', 'swing', 'loc'], def: 'slg' }, { k: 'persp', label: 'Perspective', type: 'select', choices: ['pitcher', 'catcher'], def: 'pitcher' }, { k: 'maps', label: 'Heat maps', type: 'select', choices: ['auto', '12 counts', '4 groups'], def: 'auto' }, TOP(3), MINN(40), HANDSEL, { k: 'full', label: 'Add a row for each of the 12 counts', type: 'check', def: false }, NAMES], render: function (ctx, o) {
       var list = o.who === 'pitcher' ? R.pitchers(ctx) : R.batters(ctx), rows = pickSubjects(list, o); return rows.map(function (r) { return R.countBlock(r, ctx, o, o.who === 'pitcher' ? 'pitcher' : 'batter'); }).join('') || empty('Not enough pitches yet for count-by-count maps.'); } },
+    percentiles: { label: 'Percentile snapshot', desc: 'Savant-style percentile bars for each player against every player in the database.', opts: [{ k: 'who', label: 'Study their', type: 'select', choices: ['batter', 'pitcher'], def: 'batter' }, TOP(6), MINN(40), NAMES], render: function (ctx, o) {
+      var list = o.who === 'pitcher' ? R.pitchers(ctx) : R.batters(ctx), rows = pickSubjects(list, o); return '<div class="pcgrid">' + rows.map(function (r) { return R.percentCard(r, ctx, o.who === 'pitcher' ? 'pit' : 'bat'); }).join('') + '</div>' || empty('No players yet.'); } },
+    typegrid: { label: 'Pitch-type maps', desc: 'For each hitter or pitcher: where each pitch type was thrown, swung at, missed and chased (or put in play), shown as dots.', opts: [{ k: 'who', label: 'Study their', type: 'select', choices: ['batter', 'pitcher'], def: 'batter' }, { k: 'types', label: 'Pitch types per player', type: 'number', def: 4 }, { k: 'minType', label: 'Min pitches per type', type: 'number', def: 8 }, { k: 'persp', label: 'Perspective', type: 'select', choices: ['pitcher', 'catcher'], def: 'pitcher' }, TOP(3), MINN(60), NAMES], render: function (ctx, o) {
+      var list = o.who === 'pitcher' ? R.pitchers(ctx) : R.batters(ctx), rows = pickSubjects(list, o); return rows.map(function (r) { return R.typeGrid(r, o); }).join('') || empty('Not enough pitches by type yet.'); } },
     notes: { label: 'Notes', desc: 'Free text for coaching notes, signs, tendencies seen on video.', opts: [{ k: 'heading', label: 'Heading', type: 'text', def: 'Notes' }, { k: 'text', label: 'Text', type: 'area', def: '' }], render: function (ctx, o) {
       return '<div class="mnotes"><h4>' + esc(o.heading || 'Notes') + '</h4><div class="ntext">' + (esc(o.text || '').replace(/\n/g, '<br>') || '<span class="mut">(empty)</span>') + '</div></div>'; } },
     mix: { label: 'Optimal pitch mix', desc: 'For each pitcher: how often each pitch is thrown by count, next to the usage that would have worked best (run values, shrunk toward the pitcher’s average).', opts: [TOP(4), MINN(80), { k: 'vs', label: 'Versus batter side', type: 'select', choices: ['all', 'R', 'L'], def: 'all' }, { k: 'tau', label: 'Aggressiveness (lower = bolder shift)', type: 'number', def: 0.03 }, NAMES], render: function (ctx, o) {

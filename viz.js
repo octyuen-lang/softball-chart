@@ -115,4 +115,60 @@
       '<text x="' + (32 + (W - 40) / 2) + '" y="' + (H - 6) + '" text-anchor="middle" font-size="7" fill="#5B6778">' + esc(S.INPUTS[m.input].names[0]) + ' ' + m.lo[0] + '–' + m.hi[0] + '</text><text x="9" y="' + (16 + (H - 40) / 2) + '" font-size="7" fill="#5B6778" transform="rotate(-90 9 ' + (16 + (H - 40) / 2) + ')">' + esc(S.INPUTS[m.input].names[1]) + '</text>' +
       '<text x="' + (W - 6) + '" y="' + (H - 6) + '" text-anchor="end" font-size="6.5" fill="#5B6778">blue ' + (fmt || SE.fmt.r3)(lo) + ' → red ' + (fmt || SE.fmt.r3)(hi) + '</text></svg>';
   };
+
+  /* ---------- pitch plots (TruMedia-style): dots colored by pitch type, shape by result, batter silhouette ---------- */
+  V.TYPECOLOR = { Riseball: '#D64541', DropBall: '#3B6FD8', Changeup: '#2E9E5B', Curveball: '#7A4FD0', Screwball: '#E5B81B', Fastball: '#E8772E', Other: '#8793A4' };
+  V.tcol = function (t) { return V.TYPECOLOR[t] || V.TYPECOLOR.Other; };
+  var shortT = function (t) { return ({ Riseball: 'Rise', DropBall: 'Drop', Changeup: 'Change', Curveball: 'Curve', Screwball: 'Screw', Fastball: 'Fast' })[t] || t; };
+  V.shortType = shortT;
+  var shapeOf = function (p) { var c = p.call || ''; if (c === 'InPlay') return 'plus'; if (c === 'StrikeSwinging') return 'tri'; if (/Foul/.test(c)) return 'dia'; if (c === 'StrikeCalled') return 'sq'; return 'circ'; };
+  var mark = function (sh, x, y, col, r) {
+    if (sh === 'sq') return '<rect x="' + (x - r).toFixed(1) + '" y="' + (y - r).toFixed(1) + '" width="' + (2 * r) + '" height="' + (2 * r) + '" fill="' + col + '" stroke="#fff" stroke-width=".6"/>';
+    if (sh === 'tri') return '<path d="M' + x.toFixed(1) + ' ' + (y - r - 1).toFixed(1) + 'L' + (x + r + 1).toFixed(1) + ' ' + (y + r).toFixed(1) + 'L' + (x - r - 1).toFixed(1) + ' ' + (y + r).toFixed(1) + 'Z" fill="' + col + '" stroke="#fff" stroke-width=".6"/>';
+    if (sh === 'dia') return '<path d="M' + x.toFixed(1) + ' ' + (y - r - 1).toFixed(1) + 'L' + (x + r + 1).toFixed(1) + ' ' + y.toFixed(1) + 'L' + x.toFixed(1) + ' ' + (y + r + 1).toFixed(1) + 'L' + (x - r - 1).toFixed(1) + ' ' + y.toFixed(1) + 'Z" fill="' + col + '" stroke="#fff" stroke-width=".6"/>';
+    if (sh === 'plus') return '<path d="M' + (x - r - 1).toFixed(1) + ' ' + y.toFixed(1) + 'H' + (x + r + 1).toFixed(1) + 'M' + x.toFixed(1) + ' ' + (y - r - 1).toFixed(1) + 'V' + (y + r + 1).toFixed(1) + '" stroke="' + col + '" stroke-width="3" stroke-linecap="butt"/>';
+    return '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + r + '" fill="' + col + '" stroke="#fff" stroke-width=".6"/>';
+  };
+  // simple batter silhouette; side 'L' stands on the left of the plate, 'R' on the right
+  var batter = function (side, x0, h) {
+    var s = side === 'L' ? -1 : 1, bx = side === 'L' ? 14 : 156, base = 168;
+    return '<g fill="#C9CFD8" opacity=".85" transform="translate(' + bx + ',0)"><circle cx="0" cy="' + (base - 120) + '" r="6"/><path d="M' + (-s * 6) + ' ' + (base - 112) + 'Q' + (s * 2) + ' ' + (base - 118) + ' ' + (s * 8) + ' ' + (base - 108) + 'L' + (s * 4) + ' ' + (base - 66) + 'L' + (s * 6) + ' ' + (base - 30) + 'L' + (-s * 2) + ' ' + (base - 30) + 'L' + (-s * 3) + ' ' + (base - 62) + 'L' + (-s * 7) + ' ' + (base - 30) + 'L' + (-s * 12) + ' ' + (base - 30) + 'L' + (-s * 9) + ' ' + (base - 70) + 'Z"/><path d="M' + (s * 4) + ' ' + (base - 104) + 'L' + (-s * 6) + ' ' + (base - 136) + '" stroke="#C9CFD8" stroke-width="3" stroke-linecap="round"/></g>';
+  };
+  /* opt: title, hand 'L'|'R' (batter silhouette), num (number the dots by pitch order), legend (type counts), persp */
+  V.dots = function (ps, opt) {
+    opt = opt || {}; var W = 170, H = 196, z = SE.cfg.zone, px = 38, cx = 85, X = function (x) { return cx + (opt.persp === 'catcher' ? -x : x) * px; }, Y = function (y) { return 20 + (4.6 - y) * 40 * .95; };
+    var s = '', pts = ps.filter(S.hasLoc), cnt = {};
+    pts.forEach(function (p, i) { cnt[p.type] = (cnt[p.type] || 0) + 1; });
+    var zx = X(z.xl), zr = X(z.xr), x1 = Math.min(zx, zr), x2 = Math.max(zx, zr), y1 = Y(z.yt), y2 = Y(z.yb), m = .25 * px;
+    s += '<rect x="' + (x1 - m).toFixed(1) + '" y="' + (y1 - m).toFixed(1) + '" width="' + (x2 - x1 + 2 * m).toFixed(1) + '" height="' + (y2 - y1 + 2 * m).toFixed(1) + '" fill="none" stroke="#9AA5B5" stroke-width=".8" stroke-dasharray="3 2"/>';
+    s += '<rect x="' + x1.toFixed(1) + '" y="' + y1.toFixed(1) + '" width="' + (x2 - x1).toFixed(1) + '" height="' + (y2 - y1).toFixed(1) + '" fill="#fff" fill-opacity=".6" stroke="#222" stroke-width="1.3"/>';
+    s += '<path d="M' + (cx - 17) + ' 176L' + (cx + 17) + ' 176L' + (cx + 17) + ' 181L' + cx + ' 187L' + (cx - 17) + ' 181Z" fill="#fff" stroke="#555" stroke-width="1"/>';
+    if (opt.hand === 'L' || opt.hand === 'R') s += batter(opt.persp === 'catcher' ? (opt.hand === 'L' ? 'R' : 'L') : opt.hand);
+    pts.forEach(function (p, i) {
+      var x = X(p.px), y = Y(p.py), col = V.tcol(p.type);
+      if (opt.num) s += '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="5.6" fill="' + col + '" stroke="#fff" stroke-width=".7"/><text x="' + x.toFixed(1) + '" y="' + (y + 2.6).toFixed(1) + '" text-anchor="middle" font-size="7.5" font-weight="700" fill="#fff">' + (opt.num === 'pn' && p.pn ? p.pn : i + 1) + '</text>';
+      else s += mark(shapeOf(p), x, y, col, 4.2);
+    });
+    var types = Object.keys(cnt).sort(function (a, b) { return cnt[b] - cnt[a]; });
+    var lg = opt.legend === false ? '' : types.map(function (t, i) { return '<circle cx="5" cy="' + (4 + i * 8) + '" r="2.6" fill="' + V.tcol(t) + '"/><text x="10" y="' + (6.4 + i * 8) + '" font-size="6.9" fill="#445">' + esc(shortT(t)) + ' ' + cnt[t] + '</text>'; }).join('');
+    return '<svg class="viz dots" viewBox="0 0 ' + W + ' ' + H + '" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="' + esc(opt.title || 'pitch locations') + '">' +
+      (opt.title ? '<text x="' + W / 2 + '" y="9" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1B2533">' + esc(opt.title) + '</text>' : '') + '<g transform="translate(2,' + (opt.title ? 14 : 6) + ')">' + lg + '</g>' + s +
+      (pts.length ? '' : '<text x="' + cx + '" y="100" text-anchor="middle" font-size="8" fill="#8793A4">no pitches</text>') + '</svg>';
+  };
+  V.shapeLegend = function () {
+    var items = [['circ', 'Ball'], ['sq', 'Called strike'], ['tri', 'Swinging strike'], ['dia', 'Foul'], ['plus', 'In play']];
+    return '<svg class="shapeleg" viewBox="0 0 330 14" xmlns="http://www.w3.org/2000/svg">' + items.map(function (it, i) { var x = [8, 44, 112, 195, 240][i]; return mark(it[0], x, 7, '#667', 3.2) + '<text x="' + (x + 8) + '" y="9.5" font-size="7.5" fill="#445">' + it[1] + '</text>'; }).join('') + '</svg>';
+  };
+  // donut of pitch-type usage
+  V.pie = function (ps, opt) {
+    opt = opt || {}; var g = S.group(ps, function (p) { return p.type || 'Other'; }), tot = ps.length || 1, a0 = -Math.PI / 2, s = '', leg = '';
+    g.keys.sort(function (a, b) { return g.map[b].length - g.map[a].length; }).forEach(function (t, i) {
+      var n = g.map[t].length, a1 = a0 + 2 * Math.PI * n / tot, r = 44, r0 = 24, la = a1 - a0 > 6.28 ? 6.2831 : a1 - a0, e = a0 + la, big = la > Math.PI ? 1 : 0, c = V.tcol(t);
+      var P = function (rr, a) { return (60 + rr * Math.cos(a)).toFixed(1) + ' ' + (60 + rr * Math.sin(a)).toFixed(1); };
+      s += '<path d="M' + P(r, a0) + 'A' + r + ' ' + r + ' 0 ' + big + ' 1 ' + P(r, e) + 'L' + P(r0, e) + 'A' + r0 + ' ' + r0 + ' 0 ' + big + ' 0 ' + P(r0, a0) + 'Z" fill="' + c + '" stroke="#fff" stroke-width="1"/>';
+      leg += '<circle cx="128" cy="' + (22 + i * 11) + '" r="3.2" fill="' + c + '"/><text x="134" y="' + (25 + i * 11) + '" font-size="7.5" fill="#334">' + esc(shortT(t)) + ' ' + Math.round(100 * n / tot) + '%</text>';
+      a0 = a1;
+    });
+    return '<svg class="viz" viewBox="0 0 200 124" xmlns="http://www.w3.org/2000/svg"><text x="100" y="9" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1B2533">' + esc(opt.title || 'Pitch types') + '</text><g transform="translate(0,4)">' + s + leg + '</g></svg>';
+  };
 })();
