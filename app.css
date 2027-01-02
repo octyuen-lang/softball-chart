@@ -117,3 +117,5 @@ table.pgt{border-collapse:collapse;width:100%;font-size:9.5px}.pgt th,.pgt td{pa
 @media screen and (max-width:900px){.pg-pair,.pg-row2,.pg-row3{grid-template-columns:1fr}.pg-row4,.pg-row5,.pg-pas{grid-template-columns:repeat(2,1fr)}.pg-split{grid-template-columns:1fr}}
 .pg-row4{grid-template-columns:repeat(4,minmax(0,1fr))}.pg-row4 .pgt{font-size:8.3px}.pg-row4 .pgt th,.pg-row4 .pgt td{padding:2px 1px}.pg-row4 .pg-h{font-size:9.5px}
 .pg-locgrid svg{height:150px;width:auto;display:block;margin:0 auto}.pg-locgrid>div{min-width:0}
+
+svg.pz,svg.pf{max-width:100%;height:auto}.proweb{max-width:420px}

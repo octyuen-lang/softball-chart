@@ -49,3 +49,24 @@ Every page except `chart.html` now loads `nav.js`, which adds the left sidebar, 
 - Both builders have Filters (batter side, pitcher hand, count, pitch result, zone, innings, velocity, pitch types) and Look and layout (accent, density, portrait or landscape).
 - New pre-game sections: Percentile snapshot and Pitch-type maps.
 - Plate plots follow Settings > flip PlateLocSide. If lefties and righties look mirrored on real TrackMan data, toggle it there.
+
+## Player reports (Scouting > Player reports)
+`reports.html` + `pro.js` + `pro.css`. Fixed letter-size pages (8.5x11 in, 12-column grid), navy/gold header band, footer with data date range, filters, zone size and page number.
+- Pick a team (Cal or an opponent), hitters or pitchers, and one or many players (select all = full-lineup export, one page per player).
+- Filters: date range, count, pitcher hand, batter side, pitch types, source. Runners is shown but disabled: base runners are not in the TrackMan/charted data yet.
+- Modules: strike zone (metric, values/heat/dots view, color scale, fixed or fitted range, pitch type, gray-out threshold, title), spray chart (dots/sector %/heat, adjustable fence), splits table, pitch arsenal, coach notes. Add, remove, reorder, and resize (width in 12ths).
+- Templates: Hitter report, Hitter advanced, One-page dugout card, Pitcher report, Pitcher dugout card; "Save as template" stores your own.
+- Export: Print / Save as PDF (vector, letter, no nav or buttons, rows never split across pages).
+- The new zone, field and heat drawings also replace the old ones on Pre-game, Post-game, Players, Count explorer and report packs (same function names in viz.js overridden by pro.js).
+- Fence distance default: `SE.cfg.fence` (200 ft if unset).
+
+## Scouting sheet (Scouting > Scouting sheet)
+`sheet.html` + `sheet.js` + `sheet.css`. Several players per letter page, one row each (2 to 6 per page, default 4; portrait or landscape).
+- Rows never split across pages; the report title, column headers and footer repeat on every page. Preview uses the same HTML/CSS as the PDF.
+- Players: add, remove, drag (or arrows) to reorder, "Add whole lineup", per-player coach note.
+- Columns (add, remove, reorder, resize): stat group (pick AVG, OBP, SLG, K%, BB%, Swing%, Whiff%, Chase%, etc.), spray chart (dots / sector % / heat), strike-zone heat map (metric, color scale, pitch type), pitch tendencies, splits, coach note.
+- Filters for the whole sheet: date range, count, pitcher hand, pitch type, data source.
+- Layouts save as named templates (columns, sizes, stats, page setup; not players) for the next opponent.
+- If the chosen columns do not fit (charts under 0.95 in tall, column too narrow, stats that need more lines than the row has), a yellow warning lists exactly what and how to fix it. Nothing is shrunk automatically.
+- Sample size per player (PA and pitches). Fewer PA than the threshold (default 20) gets a SMALL SAMPLE flag and gray italic numbers.
+- Hitters or pitchers. Charts use compact variants (PRO.zone compact, PRO.field mini in pro.js).

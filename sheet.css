@@ -1,0 +1,55 @@
+/* Multi-player scouting sheet: fixed letter pages (portrait or landscape), one row per player. Scoped under .sdoc. */
+:root{--navy:#003262;--gold:#FDB515;--smut:#64748B;--srule:#CBD5E1}
+.sdoc{font-family:Inter,"Helvetica Neue",Arial,sans-serif;color:#0F172A;font-variant-numeric:tabular-nums;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.sdoc *{box-sizing:border-box}
+.sdoc .sp{background:#fff;margin:0 auto 18px;position:relative;overflow:hidden;box-shadow:0 1px 8px rgba(0,0,0,.25);break-after:page;page-break-after:always;display:flex;flex-direction:column}
+.sdoc .sh{display:flex;align-items:center;gap:12px;background:var(--navy);color:#fff;border-bottom:3px solid var(--gold);flex:none;padding:0 .14in}
+.sdoc .sh img{width:.36in;height:.36in;display:block}
+.sdoc .sh .tt{flex:1;min-width:0}.sdoc .sh h1{margin:0;font-size:15px;line-height:1.15;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#fff}
+.sdoc .sh .sub{color:#fff;font-size:8.5px;opacity:.9;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sdoc .sh .pn{font-size:9px;font-weight:700;white-space:nowrap}
+.sdoc .sch,.sdoc .srow{display:grid;flex:none}
+.sdoc .sch{border-bottom:1px solid var(--navy);align-items:end}
+.sdoc .sch>div{padding:0 .06in .04in;min-width:0;font-size:7.5px;letter-spacing:.08em;text-transform:uppercase;font-weight:700;color:var(--navy);display:flex;flex-direction:column;gap:3px;justify-content:flex-end}
+.sdoc .sch .hs{font-weight:500;letter-spacing:0;text-transform:none;color:var(--smut);font-size:7px;display:flex;align-items:center;gap:5px;flex-wrap:wrap;line-height:1.1}
+.sdoc .srows{flex:none;display:grid}
+.sdoc .srow{border-bottom:.75px solid var(--srule);overflow:hidden}
+.sdoc .srow:nth-child(even){background:#FAFBFC}
+.sdoc .cell{padding:.05in .06in;min-width:0;min-height:0;overflow:hidden;position:relative;border-left:.5px solid #E2E8F0}
+.sdoc .cell:first-child{border-left:0}
+.sdoc .pc .pn2{font-size:11px;font-weight:700;line-height:1.15;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:#0F172A}
+.sdoc .pc .pm2{font-size:8.5px;color:#475569;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sdoc .pc .ps{font-size:8.5px;color:#0F172A;margin-top:2px;font-weight:600}
+.sdoc .pc .flag{display:inline-block;margin-top:3px;font-size:6.5px;letter-spacing:.07em;font-weight:700;padding:1px 4px;background:var(--gold);color:var(--navy);border:.5px solid var(--navy)}
+.sdoc .stg{display:grid;gap:.03in .04in;align-content:start}
+.sdoc .stg div{border-left:.5px solid #E2E8F0;padding-left:.05in}
+.sdoc .stg b{display:block;font-size:12px;font-weight:700;color:#0F172A;line-height:1.15}.sdoc .stg span{display:block;line-height:1.25;font-size:6.8px;letter-spacing:.07em;text-transform:uppercase;color:var(--smut)}
+.sdoc .lo b{color:#64748B;font-weight:500;font-style:italic}
+.sdoc .ch{height:100%;width:100%;display:flex;align-items:center;justify-content:center}
+.sdoc .ch svg{height:100%;width:auto!important;max-width:100%}
+.sdoc .none{font-size:8px;color:var(--smut);text-align:center;width:100%}
+.sdoc .tend{display:grid;gap:.03in}.sdoc .tend div{display:grid;grid-template-columns:.48in 1fr .3in;align-items:center;gap:4px;font-size:8px;height:.17in}
+.sdoc .tend i{display:block;height:6px;background:#E2E8F0;position:relative}.sdoc .tend i u{position:absolute;left:0;top:0;bottom:0;background:var(--navy)}
+.sdoc .tend em{font-style:normal;text-align:right;font-weight:600}.sdoc .tend .tl{display:flex;align-items:center;gap:3px;font-weight:600}.sdoc .tend .tl s{display:inline-block;width:7px;height:7px;border-radius:50%;flex:none}
+.sdoc table.st{width:100%;border-collapse:collapse;font-size:8.5px}.sdoc .st th,.sdoc .st td{text-align:right;padding:2px 3px;border-bottom:.5px solid #E2E8F0;white-space:nowrap}.sdoc .st th:first-child,.sdoc .st td:first-child{text-align:left;font-weight:600}.sdoc .st th{font-size:6.8px;letter-spacing:.06em;text-transform:uppercase;color:var(--smut);border-bottom:.75px solid var(--navy);font-weight:600}
+.sdoc .st tr.lo td{color:#64748B;font-style:italic}
+.sdoc .nt{height:100%;font-size:9px;line-height:.18in;background:repeating-linear-gradient(transparent 0 .17in,#E2E8F0 .17in .18in);overflow:hidden;color:#0F172A}
+.sdoc .sf{flex:none;display:grid;grid-template-columns:1fr auto;gap:12px;font-size:7px;line-height:1.4;color:var(--smut);border-top:.75px solid var(--srule);padding-top:4px;align-items:start}
+.sdoc .sf b{color:#0F172A;font-weight:600}.sdoc .sf .pgx{font-weight:700;color:var(--navy);font-size:8px;white-space:nowrap}
+.sdoc .lg{display:inline-flex;align-items:center;gap:3px}.sdoc .lg i{display:inline-block;width:.5in;height:6px;border:.5px solid #94A3B8}.sdoc .lg em{font-style:normal}
+.sdoc .hatch{display:inline-block;width:10px;height:7px;border:.5px solid #CBD5E1;background:repeating-linear-gradient(135deg,#F8FAFC 0 2px,#CBD5E1 2px 3px)}
+.sdoc .sample{position:absolute;right:.4in;top:.05in;font-size:6.5px;letter-spacing:.1em;color:#fff;font-weight:700;opacity:.85}
+.sdoc .pempty{width:8.5in;margin:0 auto;padding:30px;background:#fff;color:#475569;text-align:center;border:1px dashed #CBD5E1}
+#warn .wbox{border:1px solid #E8B400;background:#FFF8E1;color:#5A4300;border-radius:8px;padding:10px 14px;margin:0 0 10px;font-size:13px;line-height:1.45}
+#warn .wbox b{color:#3D2E00}#warn .wbox ul{margin:4px 0 0 18px;padding:0}
+.pli{display:grid;grid-template-columns:16px 1fr auto auto auto;gap:4px;align-items:center;border:1px solid var(--ln);border-radius:8px;background:var(--p);padding:4px 6px;margin-bottom:4px;font-size:12.5px}
+.pli.over{outline:2px solid var(--gold)}.pli .hd{cursor:grab;color:var(--mut)}.pli input.note{grid-column:2/-1;min-height:26px;font-size:12px}
+.pli button{min-height:24px;padding:0 6px}
+@media print{
+  html,body{background:#fff!important}
+  .sb-sidebar,.sb-topbar,.noprint,header,.side,.bar,.toast{display:none!important}
+  .sb-shell,.sb-content,main,.builder{display:block!important;padding:0!important;margin:0!important;max-width:none!important}
+  #sdoc{zoom:1!important}
+  .sdoc .sp{margin:0!important;box-shadow:none!important}
+  .sdoc .sp:last-child{break-after:auto;page-break-after:auto}
+}
